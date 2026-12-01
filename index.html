@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>虚拟装机台 · 三维电脑装机练习</title>
+    <meta name="description" content="在三维工作台练习组装电脑。从安装 CPU 到开机自检，每一步都能亲手操作。" />
+    <meta property="og:title" content="虚拟装机台 · 三维电脑装机练习" />
+    <meta property="og:description" content="在三维工作台练习组装电脑。从安装 CPU 到开机自检，每一步都能亲手操作。" />
+    <meta name="theme-color" content="#eef1f2" />
+  </head>
+  <body>
+    <div id="root">
+      <div class="model-loading" role="status">
+        正在打开装机台…
+        <progress aria-label="装机台启动进度" value="0" max="1"></progress>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

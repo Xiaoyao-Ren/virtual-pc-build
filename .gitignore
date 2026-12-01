@@ -1,0 +1,9 @@
+node_modules
+dist
+.superpowers/
+.DS_Store
+*.log
+.vite
+*.tsbuildinfo
+blender/**/__pycache__/
+虚拟装机台-试用版.zip
