@@ -6,6 +6,8 @@ Build a PC with your own hands in the browser, from lifting the CPU retention le
 
 The interface is in Chinese only for now.
 
+**Try it online: <https://virtual-pc-build.celeste-lussier.workers.dev>** (hosted outside mainland China)
+
 ![Opening the CPU socket](docs/images/start.png)
 ![Cabling inside the case](docs/images/in-case.png)
 

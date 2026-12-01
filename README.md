@@ -4,6 +4,8 @@
 
 在浏览器里亲手装一台电脑：从掀开 CPU 扣具，到按下开机键进入 BIOS，共 66 步。不是看视频，是自己动手：拨压杆、按内存、涂硅脂、拧螺丝、插线。装错了也不要紧，它会告诉你真机上可能怎样、该怎么改。
 
+**在线体验：<https://virtual-pc-build.celeste-lussier.workers.dev>**（托管在境外，国内访问速度没有保证）
+
 ![打开 CPU 扣具](docs/images/start.png)
 ![箱内接线](docs/images/in-case.png)
 
