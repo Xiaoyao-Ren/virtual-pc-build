@@ -2,6 +2,7 @@ import { createStore } from 'zustand/vanilla'
 import { Quaternion, Vector3, type Object3D } from 'three'
 import type { PartDef, Placement, Rotation, Vec3 } from '../engine/types'
 import type { DropModel } from './snap'
+import { hoseEnds, limitHoseTravel, type HoseEnd } from './liquid-hose'
 import { clampToLength, type CableGuide } from './cable.ts'
 
 interface DragCable {
@@ -24,6 +25,7 @@ export interface DragSession {
   startY: number
   from?: Placement
   cable?: DragCable
+  hoses?: HoseEnd[]
   grabOffset?: Vector3 // Picked point in the mounted part’s local coordinates.
   restoreRotation?: Rotation
 }
@@ -33,6 +35,7 @@ const anchorCoords: Vec3 = [0, 0, 0], pointCoords: Vec3 = [0, 0, 0]
 
 // Both the mount and its offset strain relief must stay inside the sphere about the anchor.
 export function dragPosition(session: DragSession, target: Vector3, orientation: Quaternion, result?: Vector3): Vector3 {
+  if (session.hoses?.length) return limitHoseTravel(session.hoses, target, orientation, result ?? new Vector3())
   if (!session.cable) return result?.copy(target) ?? target
   const { anchor, endOffset, freeLengthM } = session.cable
   const point = result ?? new Vector3()
@@ -64,7 +67,7 @@ export function createDragStore(canManipulate?: (part?: PartDef) => boolean) {
       if (part.tether && !cable?.outlet.parent) return false
       captureTarget = event.target as Element | null
       const rotation = get().rotation
-      const active: DragSession = { part, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, from, cable, grabOffset }
+      const active: DragSession = { part, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, from, cable, grabOffset, hoses: hoseEnds(part.id, get().models) }
       const livePose = part.anchored ? { position: new Vector3(), quaternion: new Quaternion() } : null
       if (part.autoAlign || (part.tether && !from)) {
         active.restoreRotation = rotation

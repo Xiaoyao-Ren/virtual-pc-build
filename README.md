@@ -2,9 +2,9 @@
 
 **简体中文** · [English](README.en.md)
 
-在浏览器里亲手装一台电脑：从掀开 CPU 扣具，到按下开机键进入 BIOS，共 66 步。不是看视频，是自己动手：拨压杆、按内存、涂硅脂、拧螺丝、插线。装错了也不要紧，它会告诉你真机上可能怎样、该怎么改。
+在浏览器里选好配件，从打开 CPU 扣具一路装到进入 BIOS。原版 AMD 风冷机有 66 步，i7 + RTX 5090 的水冷预设有 71 步，其余配置按所选硬件生成步骤。你可以打开引导，也可以按自己的顺序拨压杆、固定冷排、拧螺丝和接线。开机自检会根据实际安装状态给出排查方法。
 
-**在线体验：<https://virtual-pc-build.celeste-lussier.workers.dev>**（托管在境外，国内访问速度没有保证）
+在线版首页可以选择完整配件目录，也可以直接载入原版入门、AMD 游戏机或 Intel 旗舰预设。站点托管在境外。[开始装机](https://virtual-pc-build.celeste-lussier.workers.dev)
 
 ![打开 CPU 扣具](docs/images/start.png)
 ![箱内接线](docs/images/in-case.png)
@@ -22,23 +22,24 @@
 - **引导可以关。** 开着时有高亮、圆圈和箭头；关掉后零件摆在桌上，随你装。
 - **进度在链接里。** 装机状态可以编码成链接，没有账号，也没有后端。
 - **手机也能用。** 可以用手指走完全程，电脑上更顺手。
-- **弱网可用。** 首次加载约 3 MB，加载中断会自动重试，进度不丢。
+- **按配置加载。** 选配页只需界面和缩略图。进入装机台后，每套配置只下载用到的压缩模型。下载中断可以重试并保留装机进度。
 
-## 这台机器
+## 可选整机
 
-| 部件 | 参照产品 |
+首页可从原版入门、AMD 游戏机或 Intel 旗舰开始，再逐项更换。处理器决定对应的主板。机箱、散热、显卡、电源、内存和磁盘可以单独选择。
+
+| 部件 | 可选型号 |
 | --- | --- |
-| 主板 | ASUS TUF GAMING B650-PLUS WIFI（AM5，ATX） |
-| 处理器 | AMD Ryzen 7 7700X |
-| 内存 | DDR5 UDIMM ×2 |
-| 固态 | Lexar NM790 1 TB（M.2 2280） |
-| 散热器 | Thermalright BA120 SE |
-| 机箱 | Fractal Design North（玻璃侧板） |
-| 电源 | CORSAIR RM850x（2024） |
-| 显卡 | ASUS DUAL-RTX5060TI-O16G |
-| 机箱风扇 | Aspect 14 ×2，选装 Aspect 12 |
+| AMD AM5 · TUF B650-PLUS WIFI | Ryzen 5 9600X、Ryzen 7 7700X、Ryzen 7 9800X3D |
+| Intel LGA1700 · TUF Z790-PLUS WIFI DDR5 | Core i5-14400F、Core i7-14700K。14400F 需要把显示器接到独显。 |
+| 显卡 | ASUS Dual RTX 5060 Ti、RTX 5070 FE、RTX 5090 FE、SAPPHIRE PULSE RX 9060 XT / RX 9070 XT |
+| 机箱与 CPU 散热 | Fractal North 黑色或 North XL 白色；BA120 SE 风冷或 NAUTILUS 240 / 360 RS 顶置水冷。360 mm 顶置使用 XL。 |
+| 电源与内存 | 2024 款 RM850x / RM1000x；标准 2 × 16 GB 或 Kingston FURY Beast 2 × 16 / 2 × 32 GB。 |
+| 存储 | Lexar NM790 1 TB、Samsung 870 EVO 1 TB、2.5 英寸 BarraCuda ST1000LM048 或 3.5 英寸 ST2000DM008。可以只装 M.2、只装一块 SATA 盘，或各装一块。 |
 
-目前只有这一套配置。更多配件见[计划](#计划)。
+安装 SATA 盘时要立起机箱、拆钢侧板、取出对应托架、固定硬盘，然后接好主板和电源两条线的各个端点。BIOS 按实际插接状态逐盘识别，演练用的空盘没有可引导系统。RX 9070 XT 使用双 8 针供电和随卡支架，5090 FE 预设使用 North XL、RM1000x 和原生 16 针线。
+
+自由装机的「查看安装位置」只移动镜头，便于查看板背扣具、冷排孔和机尾接口。配置菜单可复制当前进度或重新选配。原版步骤和进度链接继续打开相应机器。
 
 ## 内容怎么核实
 
@@ -68,9 +69,10 @@ npm run dev
 | `npm run dev` | 开发服务器 |
 | `npm run build` | 类型检查并构建到 `dist/`，模型压缩成带哈希的 `.glb.gz` |
 | `npm test` | 单元与场景测试 |
+| `npm run test:catalog` | 枚举可启动组合，校验内容与 GLB 绑定、整机预算、装配、点亮、存储识别与进度恢复 |
 | `npm run test:models` | 模型测试，含 Blender 穿模检查，需要 Blender 4.5 |
 | `npm run lint` | oxlint |
-| `npm run walkthrough` | 用本机 Chrome 的真实指针事件走完 66 步，桌面和手机各三组随机落点 |
+| `npm run walkthrough` | 用本机 Chrome 在桌面和手机各跑三组落点。默认验证原版 66 步，可指定配置验证 Intel 的 71 步。[走查用法](scripts/walkthrough/README.md) |
 | `node scripts/build-models.mjs` | 用 Blender 重新生成全部模型和预览图 |
 | `python3 scripts/trial/pack.py` | 打包离线试用版（先构建） |
 
@@ -101,17 +103,13 @@ docs/           设计、调研、审查记录、每个阶段的计划和遗留
 
 ## 计划
 
-顺序可能调整，按收到的反馈决定。
+首轮目录、型号来源与本地验收记录见[分阶段计划](docs/superpowers/plans/2026-12-02-plan10-可选配置与装机扩展.md)。
 
-1. **让一套引擎支持多套配置。** 现在场景和界面里还有几处直接引用这台机器的内容，要改成按配置加载、零件可以替换，旧链接仍能打开。
-2. **同装法换型号。** 从第二款显卡、电源、内存开始，把“装法”和“型号”分开，参数化生成模型。
-3. **新装法。** 12V-2x6 供电、一体式水冷、Intel 平台、SATA 硬盘、更多机箱和主板规格。
-4. **型号库与兼容检查。** 显卡长度、散热器高度、电源尺寸等。模型分两档：参照级（逐项核实）和通用级（尺寸准、外观通用，界面标明）。
-5. **其他。** 英文界面、国内访问。
+英文界面与国内访问优化也在项目计划内。
 
 ## 已知限制
 
-- 只有一套配置，界面只有中文。
+- 目前每套整机最多使用一块 M.2 和一块 SATA 盘，水冷采用顶置一体式。界面语言为中文。
 - 走线是预设路径，不能自己理线。
 - 不模拟力度、温度曲线和真实的物理碰撞。
 - BIOS 和报错画面是教学重绘，不是固件截图。
@@ -126,7 +124,7 @@ docs/           设计、调研、审查记录、每个阶段的计划和遗留
 
 ## 致谢
 
-操作手法参考了 B 站[硬件茶谈《全动画三维装机教程》](https://www.bilibili.com/video/BV1BG4y137mG/)等社区教程，与本项目没有合作关系。全部资料见 [src/content/sources.ts](src/content/sources.ts)。
+操作手法参考了 B 站[硬件茶谈《全动画三维装机教程》](https://www.bilibili.com/video/BV1BG4y137mG/)等社区教程，与本项目没有合作关系。各步骤的「资料出处」列出当前配置采用的手册，另见[原版资料表](src/content/sources.ts)与[扩展配件调研](docs/research/2026-12-02-首轮可选装机配件调研.md)。
 
 ## 许可证
 

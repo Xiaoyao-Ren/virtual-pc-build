@@ -7,7 +7,8 @@ import { dropRadius, findSnap, insideMatingFace, modelBounds, projectedDrop, pro
 import type { InteractiveSceneProps } from './Workbench'
 import { modelUrl } from './model-url'
 import { dragPosition, dragThresholdPx, type DragSession } from './drag'
-import { modelPlacement } from '../content/am5/power'
+import { modelPlacement } from '../engine/poses'
+import { isHdmiPort } from './bench-camera'
 import { AirflowArrow } from './AirflowArrow'
 import { instantiate } from './part-instance'
 import { activeRoute, type CableGuide } from './cable.ts'
@@ -113,7 +114,7 @@ function LoadedGhost({ scene, part, outlet, hanging, carriedSourceRef, poses, gu
     <primitive object={root} dispose={null}>
       {part.id === 'rearFan' && <AirflowArrow />}
     </primitive>
-    {part.tether && outlet && <PlugCable from={outlet} via={via} to={nodes.get('CABLE_plug.out') ?? root} lengthMm={part.tether.lengthMm} diameterMm={part.tether.diameterMm} departureMm={part.tether.departureMm} guide={guide} />}
+    {part.tether && outlet && <PlugCable from={outlet} via={via} to={nodes.get('CABLE_plug.out') ?? root} lengthMm={part.tether.lengthMm} diameterMm={part.tether.diameterMm} departureMm={part.tether.departureMm} terminalMm={part.tether.terminalMm} guide={guide} />}
     {hanging?.map(plug => {
       const source = nodes.get(plug.tether!.node)
       const via = activeRoute(plug.tether, carried, routes)
@@ -283,7 +284,7 @@ export function DragController({ drag, content, build, getBuild, sockets, routes
         session: active, pointer: [x, y], base: position, center, travelPx: maxTravel, minTravelPx, build: current, legal,
         overBareDesk: () => overBareDesk(active, scene, ghost.current, x, y),
         originFor: (anchor, node) => projectOrigin(active, x, y, anchor.y, mountRotation(node, rotation, scratch.rotation), !!active.cable),
-        reachable: (seat, node) => !active.cable || dragPosition(active, seat, mountRotation(node, rotation, scratch.rotation),
+        reachable: (seat, node) => (!active.cable && !active.hoses?.length) || dragPosition(active, seat, mountRotation(node, rotation, scratch.rotation),
           scratch.constrained).distanceToSquared(seat) <= 1e-16,
       })
     }
@@ -384,7 +385,7 @@ export function DragController({ drag, content, build, getBuild, sockets, routes
         if (endIfLocked(session, event)) return
         updatePointer(session, event)
         sampleTool(session, event)
-        // Pause over either video port in the two-port view to inspect its small mouth.
+        // Pause over a video port in the overview to inspect its small mouth.
         if (session.part.id === 'hdmiPlug' && latest.current.rearFocus === 'outputs' && latest.current.onFrame) {
           const candidate = pickSlot(session, event.clientX, event.clientY, 0, Infinity)
           const socket = candidate && sockets.get(candidate.id)
@@ -393,7 +394,7 @@ export function DragController({ drag, content, build, getBuild, sockets, routes
           if (approaching !== id) {
             stopInspection()
             approaching = id
-            if (id === 'gpu.hdmi' || id === 'mb.hdmi') inspect = setTimeout(() => {
+            if (isHdmiPort(id)) inspect = setTimeout(() => {
               approaching = undefined
               if (drag.getState().active === session && latest.current.rearFocus === 'outputs') {
                 latest.current.onFrame?.('powerRear', id)
@@ -422,12 +423,12 @@ export function DragController({ drag, content, build, getBuild, sockets, routes
       const current = latest.current.getBuild?.() ?? latest.current.build
       const unplug = cableHeadAction(content, part.id, null)
       if (unplug) {
-        if (modelPlacement(current, part.id)?.slot !== session.from?.slot || id === (session.from?.slot ?? null)) return
+        if (modelPlacement(content, current, part.id)?.slot !== session.from?.slot || id === (session.from?.slot ?? null)) return
         const operation = id ? cableHeadAction(content, part.id, id) : unplug
         if (!operation) return
         const result = onAction(operation)
         if (!result.ok) message(result.reason, event)
-        else if (id === 'psu.ac' || id === 'gpu.hdmi' || id === 'mb.hdmi') onFrame?.('powerRear', id)
+        else if (id === 'psu.ac' || isHdmiPort(id)) onFrame?.('powerRear', id)
         return
       }
       if (id) {

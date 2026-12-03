@@ -1,4 +1,4 @@
-import { evalCond, violatedSlotInvariant } from './cond'
+import { acceptsPart, evalCond, violatedSlotInvariant } from './cond'
 import type { Action, ApplyResult, Blocker, BuildState, Content, PartDef, PartId, SlotId } from './types'
 
 export const REASON_OCCUPIED = '这个位置已经有零件了'
@@ -121,7 +121,7 @@ function transition(c: Content, s: BuildState, a: Action): ApplyResult {
       const missingHost = missingTetherHost(c, part, base.placements)
       if (missingHost !== undefined) return blocked(s, part.tether?.missingHostReason ?? '先装好' + missingHost)
       if (!part.slotKinds.includes(slot.kind)) return blocked(s, REASON_WRONG_KIND)
-      if (slot.acceptsPart && slot.acceptsPart !== part.id) return blocked(s, slot.wrongPartReason ?? REASON_WRONG_KIND)
+      if (!acceptsPart(slot, part.id)) return blocked(s, slot.wrongPartReason ?? REASON_WRONG_KIND)
       const reason = blocker(slot.blockers, base)
       if (reason) return blocked(s, reason)
       if (evalCond({ occupied: slot.id }, base)) return blocked(s, REASON_OCCUPIED)

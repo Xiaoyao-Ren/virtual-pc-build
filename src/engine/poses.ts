@@ -1,5 +1,5 @@
 import { evalCond } from './cond'
-import type { BuildState, Content, Transform } from './types'
+import type { BuildState, Content, PartId, Placement, Transform } from './types'
 
 export function targetPoses(c: Content, s: BuildState): Record<string, Transform> {
   const targets: Record<string, Transform> = {}
@@ -9,4 +9,12 @@ export function targetPoses(c: Content, s: BuildState): Record<string, Transform
     targets[`${part}:${node}`] = rule.pose
   }
   return targets
+}
+
+// External cable heads use command flags so that existing progress links still describe their sockets.
+export function modelPlacement(c: Content, build: BuildState, part: PartId): Placement | undefined {
+  const sockets = c.power?.cableSlots?.[part]
+  if (!sockets) return build.placements[part]
+  const socket = sockets.find(({ flag }) => build.flags[flag])
+  return socket && { slot: socket.slot, rotation: 0 }
 }

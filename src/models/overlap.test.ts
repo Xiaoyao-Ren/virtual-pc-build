@@ -41,10 +41,11 @@ interface Result { pose: string; pair: string; overlaps: number; clearanceMm?: n
 
 interface PoseSample { pose: string; pos: number[]; quat: number[] }
 
-function check(samples: Sample[] | DimmSample[] | M2Sample[] | PoseSample[], mechanism = 'socket'): Result[] {
+function check(samples: Sample[] | DimmSample[] | M2Sample[] | PoseSample[], mechanism = 'socket',
+  models: { gpu?: string; psu?: string } = {}): Result[] {
   const result = spawnSync(process.env.BLENDER ?? '/Applications/Blender.app/Contents/MacOS/Blender',
     ['-b', '--factory-startup', '--python-exit-code', '1', '-P', 'blender/checks/overlap_check.py',
-      '--', JSON.stringify(samples), mechanism], { encoding: 'utf8', timeout: 55_000 })
+      '--', JSON.stringify({ samples, ...models }), mechanism], { encoding: 'utf8', timeout: 55_000 })
   expect(result.status, [result.error?.message, result.stdout, result.stderr].join('\n')).toBe(0)
   return result.stdout.split('\n').filter(line => line.startsWith('{"pose"')).map(line => JSON.parse(line))
 }
@@ -300,17 +301,17 @@ it('入箱推进和落平时检查板、塔、箱体与正反后扇的装配及�
   }
 }, 60_000)
 
-it('EPS 4+4 插到底时避开板座、塔体、内存和 M.2 散热片，错开半个针距能检出撞壁', () => {
-  const rows = check([], 'eps')
+it.each(['psu_rm850x', 'psu_rm1000x'])('%s 的 EPS 接头在两端无穿插，错开半个针距撞壁', psu => {
+  const rows = check([], 'eps', { psu })
   const pairs = ['eps/board', 'eps/tower', 'eps/A2', 'eps/B2', 'eps/M.2 heatsink']
   expect(rows.filter(row => row.pose === 'seated')).toEqual(pairs.map(pair => ({ pose: 'seated', pair, overlaps: 0 })))
   expect(rows.find(row => row.pose === 'offset' && row.pair === 'eps/board')?.overlaps).toBeGreaterThan(0)
-  expect(rows.filter(row => row.pair === 'eps/psu')).toEqual([1, 2, 3, 4, 5].map(i =>
+  expect(rows.filter(row => row.pair === 'eps/psu')).toEqual((psu === 'psu_rm1000x' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5]).map(i =>
     ({ pose: 'SLOT_psu.cpuPcie' + i, pair: 'eps/psu', overlaps: 0 })))
 }, 60_000)
 
-it('ATX 24 针头插到底时避开主板元件、塔体、两条内存及关闭的玻璃，电源两头嵌入各自的座', () => {
-  const rows = check([], 'atx24')
+it.each(['psu_rm850x', 'psu_rm1000x'])('%s 的 ATX 24 针两端能插到底并避开整机', psu => {
+  const rows = check([], 'atx24', { psu })
   const pairs = ['atx24/board', 'atx24/tower', 'atx24/A2', 'atx24/B2', 'atx24/M.2 heatsink', 'atx24/glass']
   expect(rows.filter(row => row.pose === 'seated')).toEqual(pairs.map(pair => ({ pose: 'seated', pair, overlaps: 0 })))
   expect(rows.find(row => row.pose === 'offset' && row.pair === 'atx24/board')?.overlaps).toBeGreaterThan(0)
@@ -318,8 +319,8 @@ it('ATX 24 针头插到底时避开主板元件、塔体、两条内存及关闭
     ({ pose: 'SLOT_psu.' + slot, pair: 'atx24/psu', overlaps: 0 })))
 }, 60_000)
 
-it('电源连框和四颗螺丝在入仓前与到底时避开箱体、电源罩、A 位托架和已落平主板，过推 0.2 mm 即碰到机箱', () => {
-  const rows = check([], 'psu')
+it.each(['psu_rm850x', 'psu_rm1000x'])('%s 装框入仓能避开箱体、托架和主板，过推 0.2 mm 碰到机箱', psu => {
+  const rows = check([], 'psu', { psu })
   const pairs = ['psu/case', 'psu/shroud', 'psu/tray A', 'psu/board']
   for (const pose of ['staged', 'seated', 'staged flipped', 'seated flipped']) {
     expect(rows.filter(row => row.pose === pose)).toEqual(pairs.map(pair => ({ pose, pair, overlaps: 0 })))
@@ -342,7 +343,7 @@ it('电源连框和四颗螺丝在入仓前与到底时避开箱体、电源罩�
   }
 }, 60_000)
 
-it('显卡落座和入槽时留出装配空间，M.2 散热片可在机箱和桌面间往返', async () => {
+it.each(['gpu_dual5060ti', 'gpu_pulse9060xt'])('%s 落座和入槽时留出空间，M.2 散热片可往返', async gpu => {
   const [chassis, board] = await Promise.all(['case_north', 'motherboard_am5_atx'].map(loadModel))
   chassis.scene.position.set(...caseModel.position)
   chassis.node('SLOT_case.tray').add(board.scene)
@@ -357,7 +358,7 @@ it('显卡落座和入槽时留出装配空间，M.2 散热片可在机箱和桌
       samples.push({ pose: move + '/' + i, pos: sink.position.toArray(), quat: sink.quaternion.toArray() })
     }
   }
-  const rows = check(samples, 'gpu')
+  const rows = check(samples, 'gpu', { gpu })
   for (const pose of ['seated', 'raised']) {
     expect(rows.filter(row => row.pose === pose)).toEqual(
       ['slot', 'board', 'M.2 heatsink', 'tower', 'A2', 'B2', 'glass', 'shroud', 'chassis'].map(group =>
@@ -375,8 +376,24 @@ it('显卡落座和入槽时留出装配空间，M.2 散热片可在机箱和桌
   expect(rows.find(row => row.pose === 'seated -1 mm' && row.pair === 'gpu/slot')?.overlaps).toBeGreaterThan(0)
 }, 60_000)
 
-it('PCIe 6+2 装入及抬起两针时避开显卡和闭合玻璃，EPS、PCIe 互换时键柱撞壁', () => {
-  const rows = check([], 'pciePower')
+it('5090 FE 进入 Z790 插槽时避开 North XL 保留的挡片、机尾横梁和主板', () => {
+  const rows = check([], 'feSlot')
+  expect(rows).toEqual(['raised', 'entering', 'seated'].flatMap(pose => ['FE/North XL', 'FE/Z790']
+    .map(pair => ({ pose, pair, overlaps: 0 }))))
+}, 60_000)
+
+it('5090 FE 斜口与 RM1000x 的原生插头在座口和锁定位置均避开实物表面，错开 1 mm 会碰壁', () => {
+  const rows = check([], 'nativePower')
+  for (const end of ['gpu', 'psu']) {
+    const count = (pose: string) => rows.find(row => row.pose === pose && row.pair === end + '/12V-2x6')?.overlaps
+    expect(count('mouth')).toBe(0)
+    expect(count('seated')).toBe(0)
+    expect(count('offset key')).toBeGreaterThan(0)
+  }
+}, 60_000)
+
+it.each(['gpu_dual5060ti', 'gpu_pulse9060xt'])('%s 的 PCIe 6+2 避开显卡和闭合玻璃，EPS、PCIe 互换键柱撞壁', gpu => {
+  const rows = check([], 'pciePower', { gpu })
   for (const pose of ['six only', 'seated']) {
     expect(rows.filter(row => row.pose === pose)).toEqual(['gpu', 'glass'].map(group =>
       ({ pose, pair: 'pcie/' + group, overlaps: 0 })))
@@ -414,7 +431,9 @@ it('四针插头插到底时避开七个板座和下扇串接座，错开半个�
   }
 }, 60_000)
 
-it('八个停放线头避开彼此、闭合玻璃、入仓电源以及主板和显卡安装路径', async () => {
+it.each([
+  ['gpu_dual5060ti', 'psu_rm850x'], ['gpu_pulse9060xt', 'psu_rm1000x'],
+])('%s / %s 的前面板及风扇接头停放后避开主板与显卡装入路径', async (gpu, psu) => {
   const [chassis, board] = await Promise.all(['case_north', 'motherboard_am5_atx'].map(loadModel))
   chassis.node('SLOT_case.tray').add(board.scene)
   chassis.scene.updateMatrixWorld(true)
@@ -449,7 +468,7 @@ it('八个停放线头避开彼此、闭合玻璃、入仓电源以及主板和�
     const frame = new Box3().setFromObject(fan.node('HANDLE_rearFan.frame'), true)
     for (const box of plugBounds) expect(frame.intersectsBox(box)).toBe(false)
   }
-  const rows = check(samples, 'frontPark')
+  const rows = check(samples, 'frontPark', { gpu, psu })
   const parked = leads.flatMap(({ id }, index) =>
     ['case', 'closed glass', 'seated psu', ...leads.slice(index + 1).map(lead => lead.id)]
       .map(pair => ({ pose: id, pair, overlaps: 0 })))
@@ -458,9 +477,12 @@ it('八个停放线头避开彼此、闭合玻璃、入仓电源以及主板和�
   expect(rows).toEqual([...parked, ...installation.map(pair => ({ pose: 'parked', pair, overlaps: 0 }))])
 }, 60_000)
 
-it('开机插头到底和翘板两端的实际网格穿插检查', () => {
-  const rows = check([], 'powerOn')
-  for (const port of ['psu.ac', 'psu.ac flipped', 'gpu.hdmi', 'mb.hdmi']) {
+it.each([
+  ['gpu_dual5060ti', 'psu_rm850x', ['gpu.hdmi']],
+  ['gpu_pulse9060xt', 'psu_rm1000x', ['gpu.hdmi', 'gpu.hdmi2']],
+] as const)('%s 和 %s 开机插头到底和翘板两端的实际网格穿插检查', (gpu, psu, displayPorts) => {
+  const rows = check([], 'powerOn', { gpu, psu })
+  for (const port of ['psu.ac', 'psu.ac flipped', ...displayPorts, 'mb.hdmi']) {
     expect(rows.find(row => row.pose === port && row.pair === 'plug/assembly')?.overlaps).toBe(0)
     expect(rows.find(row => row.pose === port + ' offset' && row.pair === 'plug/assembly')?.overlaps).toBeGreaterThan(0)
   }

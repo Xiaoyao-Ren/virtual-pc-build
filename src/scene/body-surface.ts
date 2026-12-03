@@ -1,6 +1,7 @@
 import { Box3, Matrix4, Mesh, Raycaster, Vector2, Vector3, type BufferGeometry, type Camera, type Intersection, type Object3D } from 'three'
 import { modelBounds, projectScreen, type DropModel } from './snap'
 import type { ScreenPoint } from './drop'
+import { frontSurface, surfaceRaycast, visualMeshes } from './visible-surface'
 import type { BuildState } from '../engine/types'
 
 // A triangle centre lies on the metal even when the model's bounding-box centre is in a hole.
@@ -23,11 +24,10 @@ function triangleCentres(geometry: BufferGeometry) {
 function findBodyPoint(model: DropModel, scene: Object3D, camera: Camera, rect: DOMRect, near: ScreenPoint) {
   const caster = new Raycaster(), ndc = new Vector2(), world = new Vector3()
   const meshes: { mesh: Mesh; box: Box3 }[] = []
-  scene.traverseVisible(mesh => {
-    if (!(mesh instanceof Mesh) || mesh.renderOrder !== 0) return
+  for (const mesh of visualMeshes(scene)) {
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
     meshes.push({ mesh, box: mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld) })
-  })
+  }
   function front([x, y]: ScreenPoint) {
     caster.setFromCamera(ndc.set((x - rect.left) * 2 / rect.width - 1, 1 - (y - rect.top) * 2 / rect.height), camera)
     const candidates: { mesh: Mesh; entry: number }[] = []
@@ -41,7 +41,7 @@ function findBodyPoint(model: DropModel, scene: Object3D, camera: Camera, rect: 
     for (const { mesh, entry } of candidates) {
       if (nearest && entry > nearest.distance) break
       hits.length = 0
-      mesh.raycast(caster, hits)
+      surfaceRaycast(mesh, caster, hits)
       for (const hit of hits) if (!nearest || hit.distance < nearest.distance) nearest = hit
     }
     return nearest && model.objects.has(nearest.object) ? nearest.point : undefined
@@ -113,8 +113,7 @@ export function createBodyCuePicker() {
 export function visibleBodyPixels(model: DropModel, scene: Object3D, camera: Camera, rect: DOMRect,
   attached: ReadonlySet<Object3D> = model.objects) {
   const ray = new Raycaster(), ndc = new Vector2()
-  const meshes: Mesh[] = []
-  scene.traverseVisible(obj => { if (obj instanceof Mesh && obj.renderOrder === 0) meshes.push(obj) })
+  const meshes = visualMeshes(scene)
   const corners = modelBounds(model.source).corners.map(p => projectScreen(model.root.localToWorld(p.clone()), camera, rect)).filter(p => p !== null)
   const xs = corners.map(p => p[0]), ys = corners.map(p => p[1])
   const left = Math.max(rect.left, Math.min(...xs)), right = Math.min(rect.right, Math.max(...xs))
@@ -124,7 +123,7 @@ export function visibleBodyPixels(model: DropModel, scene: Object3D, camera: Cam
   for (let i = 0; i < 21; i++) for (let j = 0; j < 21; j++) {
     const x = left + (i + .5) * (right - left) / 21, y = top + (j + .5) * (bottom - top) / 21
     ray.setFromCamera(ndc.set((x - rect.left) * 2 / rect.width - 1, 1 - (y - rect.top) * 2 / rect.height), camera)
-    const front = ray.intersectObjects(meshes, false)[0]?.object
+    const front = frontSurface(meshes, ray)?.object
     if (front && attached.has(front)) samples.push([x, y])
   }
   return samples

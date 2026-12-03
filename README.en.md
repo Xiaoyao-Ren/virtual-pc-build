@@ -2,11 +2,11 @@
 
 [简体中文](README.md) · **English**
 
-Build a PC with your own hands in the browser, from lifting the CPU retention lever to pressing the power button and reaching the BIOS, in 66 steps. This is not a video. You push the lever, press in the memory, spread the paste, turn the screws and plug in the cables. Mistakes are fine: it tells you what could happen on real hardware and how to fix it.
+Choose parts and build a PC in the browser. The original AMD air-cooled machine takes 66 steps and the i7 + RTX 5090 flagship preset takes 71. Lift the socket lever, mount the cooler, tighten the screws, connect the cables and power on. POST diagnostics reflect the hardware you actually installed.
 
 The interface is in Chinese only for now.
 
-**Try it online: <https://virtual-pc-build.celeste-lussier.workers.dev>** (hosted outside mainland China)
+The online version includes the full parts catalogue. Start with the original build, AMD gaming PC or Intel flagship preset, or choose your own components. The site is hosted outside mainland China. [Choose a build](https://virtual-pc-build.celeste-lussier.workers.dev)
 
 ![Opening the CPU socket](docs/images/start.png)
 ![Cabling inside the case](docs/images/in-case.png)
@@ -24,23 +24,24 @@ The interface is in Chinese only for now.
 - **Guidance can be turned off.** With it on there are highlights, rings and arrows. With it off the parts lie on the table and you decide.
 - **Progress lives in the link.** The build state can be encoded in a URL. There are no accounts and no back end.
 - **Works on phones.** The whole build can be done by touch, though a computer is more comfortable.
-- **Copes with slow networks.** The first load is about 3 MB, and interrupted downloads retry without losing progress.
+- **Loads the selected build.** The picker loads the interface and thumbnails. Once you enter the workbench, only the selected machine’s compressed models are downloaded. Interrupted downloads can be retried with your progress intact.
 
-## The machine
+## Available machines
 
-| Part | Reference product |
+Start with the original machine, the AMD gaming build or the Intel flagship. The selected processor determines its motherboard. The case, cooler, graphics card, PSU, memory kit and drives can each be changed separately.
+
+| Component | Choices |
 | --- | --- |
-| Motherboard | ASUS TUF GAMING B650-PLUS WIFI (AM5, ATX) |
-| CPU | AMD Ryzen 7 7700X |
-| Memory | 2 × DDR5 UDIMM |
-| SSD | Lexar NM790 1 TB (M.2 2280) |
-| Cooler | Thermalright BA120 SE |
-| Case | Fractal Design North (glass side) |
-| Power supply | CORSAIR RM850x (2024) |
-| Graphics card | ASUS DUAL-RTX5060TI-O16G |
-| Case fans | 2 × Aspect 14, optional Aspect 12 |
+| AMD AM5 · TUF B650-PLUS WIFI | Ryzen 5 9600X, Ryzen 7 7700X or Ryzen 7 9800X3D |
+| Intel LGA1700 · TUF Z790-PLUS WIFI DDR5 | Core i5-14400F or i7-14700K. Connect the monitor to a discrete GPU when using the 14400F. |
+| Graphics | ASUS Dual RTX 5060 Ti, RTX 5070 FE, RTX 5090 FE, SAPPHIRE PULSE RX 9060 XT or RX 9070 XT |
+| Chassis and cooling | Black North or white North XL, BA120 SE tower or top-mounted NAUTILUS 240 / 360 RS. The 360 mm radiator uses the XL roof. |
+| PSU and memory | 2024 RM850x or RM1000x. Standard 2 × 16 GB or Kingston FURY Beast 2 × 16 / 2 × 32 GB. |
+| Storage | Lexar NM790 1 TB, Samsung 870 EVO 1 TB, 2.5-inch BarraCuda ST1000LM048 or 3.5-inch ST2000DM008. Select one M.2, one SATA drive, or one of each. |
 
-This is the only configuration so far. See the [roadmap](#roadmap).
+SATA installation includes standing up the case, opening the steel panel, mounting the drive and connecting both ends of its power and data paths. The firmware lists each drive it can detect. All trial disks are blank. The RX 9070 XT uses two 8-pin cables and a support bracket. The RTX 5090 FE preset uses the North XL, RM1000x and its native 16-pin lead.
+
+In free assembly, the inspection selector moves the camera to a mounting position while keeping your build intact. Open the configuration menu to copy your progress link or change parts. Earlier links still open their corresponding machines.
 
 ## How the content is checked
 
@@ -70,9 +71,10 @@ npm run dev
 | `npm run dev` | Development server |
 | `npm run build` | Type-check and build to `dist/`, with models compressed to hashed `.glb.gz` files |
 | `npm test` | Unit and scene tests |
+| `npm run test:catalog` | Check every build for model bindings, budgets, assembly, POST, drive detection and progress restoration |
 | `npm run test:models` | Model tests, including Blender overlap checks. Requires Blender 4.5 |
 | `npm run lint` | oxlint |
-| `npm run walkthrough` | Plays all 66 steps with real pointer events in local Chrome, on desktop and phone sizes, three random seeds each |
+| `npm run walkthrough` | Exercises three pointer seeds each on desktop and phone in local Chrome. Defaults to the original 66 steps and accepts a configuration for Intel's 71 steps. [Walkthrough options](scripts/walkthrough/README.md) |
 | `node scripts/build-models.mjs` | Regenerates every model and preview with Blender |
 | `python3 scripts/trial/pack.py` | Packs an offline trial (build first) |
 
@@ -103,17 +105,13 @@ Design principles:
 
 ## Roadmap
 
-The order may change with feedback.
+The staged plan records the component catalogue, hardware references and local acceptance checks. [Implementation plan (Chinese)](docs/superpowers/plans/2026-12-02-plan10-可选配置与装机扩展.md)
 
-1. **Several configurations on one engine.** A few places in the scene and interface still refer to this machine directly. They will load by configuration with replaceable parts, and old links will keep working.
-2. **More models installed the same way.** A second graphics card, power supply and memory kit first, separating how a part is installed from which product it is, with parametric models.
-3. **New ways of installing.** 12V-2x6 power, all-in-one liquid cooling, Intel platforms, SATA drives, more case and motherboard formats.
-4. **A model library with compatibility checks.** Card length, cooler height, power supply size. Models come in two grades: reference (checked item by item) and generic (correct size, generic look, labelled as such).
-5. **Also:** an English interface, and better access from mainland China.
+The project also aims to support an English interface and improve access from mainland China.
 
 ## Known limits
 
-- One configuration, Chinese interface only.
+- Each machine supports up to one M.2 drive and one SATA drive. Liquid coolers are top-mounted AIOs. The interface is in Chinese.
 - Cables follow preset paths. You cannot route them yourself.
 - Force, temperature curves and real physics are not simulated.
 - The BIOS and error screens are redrawn for teaching. They are not firmware captures.
@@ -128,7 +126,7 @@ The order may change with feedback.
 
 ## Acknowledgements
 
-Techniques were informed by community guides such as the [硬件茶谈 animated build guide on Bilibili](https://www.bilibili.com/video/BV1BG4y137mG/). There is no affiliation. All sources are listed in [src/content/sources.ts](src/content/sources.ts).
+Techniques were informed by community guides such as the [硬件茶谈 animated build guide on Bilibili](https://www.bilibili.com/video/BV1BG4y137mG/). There is no affiliation. Each step links to the manuals for the selected components. See the [original sources](src/content/sources.ts) and the [expanded hardware research](docs/research/2026-12-02-首轮可选装机配件调研.md).
 
 ## Licence
 

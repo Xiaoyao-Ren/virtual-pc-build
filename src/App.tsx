@@ -3,7 +3,10 @@ import { useStore, type StoreApi } from 'zustand'
 import { currentGuideStep, type AppState } from './app/store'
 import { perfEnabled } from './app/url'
 import { releaseActions } from './engine/holds'
-import { serializeState } from './engine/serialize'
+import { progressUrl } from './app/progress-link'
+import { encodeConfig } from './app/config-route'
+import type { BuildSelection } from './content/builds'
+import { BuildMenu } from './ui/BuildMenu'
 import { About } from './ui/About'
 import { Notice } from './ui/Notice'
 import { GuidePanel } from './ui/GuidePanel'
@@ -13,7 +16,8 @@ import { PostTimelineProvider } from './scene/post-timeline'
 import { stepGuidance } from './scene/step-guidance'
 import { Workbench } from './scene/Workbench'
 
-export default function App({ store }: { store: StoreApi<AppState> }) {
+export default function App({ store, selection }: { store: StoreApi<AppState>; selection?: BuildSelection }) {
+  const config = selection && encodeConfig(selection)
   const [perf] = useState(() => perfEnabled(window.location.search))
   const content = useStore(store, state => state.content)
   const build = useStore(store, state => state.build)
@@ -30,19 +34,13 @@ export default function App({ store }: { store: StoreApi<AppState> }) {
   }, [store])
   useLayoutEffect(() => store.subscribe((current, previous) => {
     if (current.build === previous.build && current.repairRule === previous.repairRule && current.guideOn === previous.guideOn) return
-    const url = new URL(location.href)
-    if (!current.repairRule && !url.searchParams.has('repair')) return
+    const params = new URLSearchParams(location.search)
+    if (!current.repairRule && !params.has('repair') && current.guideOn === previous.guideOn) return
     if (releaseActions(content, current.build).length) return
-    url.searchParams.delete('step')
-    url.searchParams.set('state', serializeState(current.build))
-    if (current.repairRule) url.searchParams.set('repair', current.repairRule.id)
-    else url.searchParams.delete('repair')
-    if (current.guideOn) url.searchParams.delete('guide')
-    else url.searchParams.set('guide', '0')
-    history.replaceState(null, '', url)
-  }), [content, store])
+    history.replaceState(null, '', progressUrl(current, config))
+  }), [config, content, store])
   return <main className="workbench">
-    <header className="top-bar"><SoundToggle /><About /></header>
+    <header className="top-bar"><SoundToggle /><About />{selection && <BuildMenu store={store} selection={selection} />}</header>
     <div className="bench-area"><PostTimelineProvider store={store}>
       <div className="scene"><Workbench content={content} build={build} getBuild={getBuild} getGuidance={getGuidance} onAction={dispatch} drag={drag} beforeAcIn={beforeAcIn}
         step={step} guideOn={guideOn} repairRevision={repairRevision} revision={sceneRevision} perf={perf} /></div>

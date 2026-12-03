@@ -1,6 +1,6 @@
 import { applyAction, assemblyLockReason, createInitialState } from '../engine/apply'
 import { deserializeState, serializeState } from '../engine/serialize'
-import { condRefs, evalCond } from '../engine/cond'
+import { acceptsPart, condRefs, evalCond } from '../engine/cond'
 import type { Action, Blocker, BuildState, Cond, Content, Demo, SourceRef } from '../engine/types'
 
 function checkInitialPlacements(c: Content, issues: string[]) {
@@ -153,7 +153,7 @@ export function validateContent(c: Content): string[] {
     guard(slot.id, slot.requires, slot.blockedReason, 'blockedReason')
     if (slot.invariant) condition(slot.id + '.invariant', slot.invariant)
     guard(slot.id, slot.removeRequires, slot.removeBlockedReason, 'removeBlockedReason')
-    if (slot.acceptsPart) ref(slot.id, 'acceptsPart', slot.acceptsPart, parts)
+    for (const id of [slot.acceptsPart ?? []].flat()) ref(slot.id, 'acceptsPart', id, parts)
     if (slot.setOnPlace) {
       checkOneHotWrite(slot.id + '.setOnPlace', slot.setOnPlace)
       for (const flag of Object.keys(slot.setOnPlace)) ref(slot.id, 'setOnPlace', flag, flags)
@@ -188,6 +188,22 @@ export function validateContent(c: Content): string[] {
     }
     citations(action.id, action.sources)
   }
+  if (c.bios) {
+    for (const dimm of c.bios.memory.slots) condition('bios.memory.' + dimm.label, dimm.detected)
+    for (const drive of c.bios.storage) {
+      condition('bios.storage.' + drive.label, drive.detected)
+      for (const port of drive.ports ?? []) condition('bios.storage.' + port.label, port.detected)
+    }
+    for (const header of c.bios.fanHeaders) ref('bios.fanHeaders', header.label, header.slot, slots)
+    if (c.bios.sources) {
+      citations('bios.sources.training', c.bios.sources.training)
+      citations('bios.sources.firmware', c.bios.sources.firmware)
+    }
+  }
+  if (c.postEffects) {
+    for (const [fan, power] of Object.entries(c.postEffects.fans)) condition('postEffects.' + fan, power)
+    condition('postEffects.casePowerLight', c.postEffects.casePowerLight)
+  }
   if (c.postDisplay) {
     const { noSignalHint, ...conditions } = c.postDisplay
     for (const [name, cond] of Object.entries(conditions)) condition('postDisplay.' + name, cond)
@@ -197,6 +213,13 @@ export function validateContent(c: Content): string[] {
     }
   }
   if (c.power) {
+    for (const [part, sockets] of Object.entries(c.power.cableSlots ?? {})) {
+      ref('power.cableSlots', 'part', part, parts)
+      for (const { flag, slot } of sockets) {
+        ref(part, 'flag', flag, flags)
+        ref(part, 'slot', slot, slots)
+      }
+    }
     if (c.power.completeBefore) ref('power', 'completeBefore', c.power.completeBefore, steps)
     condition('bootChain', c.power.bootChain)
     guard('power.lockout', c.power.lockout.when, c.power.lockout.reason, 'reason')
@@ -348,7 +371,7 @@ function canMatchTogether(c: Content, guard: Cond): boolean {
   }
   const state: BuildState = { flags: {}, placements: { ...initial } }
   const candidates = c.parts.map(part => ({ part, slots: c.slots.filter(slot =>
-    part.slotKinds.includes(slot.kind) && (!slot.acceptsPart || slot.acceptsPart === part.id)) }))
+    part.slotKinds.includes(slot.kind) && acceptsPart(slot, part.id)) }))
   const byHome = new Map(candidates.filter(({ part }) => part.anchored).map(candidate =>
     [initial[candidate.part.id].slot, candidate]))
   // Include alternate mounts and any anchored occupants they would have to displace.

@@ -164,6 +164,7 @@ it.each([
 it('uses the 7700X on the motherboard port when the card is absent', () => {
   const build = demoState(c, { base: 's.glassOn', actions: [...liftCard, remove('gpu'), atBoard, ...powerUp] })
   expect(evaluatePost(c, build)).toMatchObject({ outcome: 'ok', screen: 'bios' })
+  expect(evaluatePost({ ...c, bios: { ...c.bios!, integratedGraphics: false } }, build).screen).toBe('no-signal')
   expect(applyAction(c, build, atGpu)).toMatchObject({ ok: false, state: build, reason: '本演练先装好显卡，再把显示线接到显卡挡板。' })
 })
 

@@ -56,8 +56,12 @@ it.each(canvases)('replays all 66 steps, including every pickup and intermediate
     expect.soft(travel, step.id).toBeLessThanOrEqual(exception?.max ?? 1e-5)
   }
   expect(directions.size).toBe(66)
+  // The screw view follows the long side of the board. Keep that same clear
+  // approach throughout both turns of all eight heads, including on a phone.
+  const screws = directions.get('s.mbScrewsTighten')!
+  expect(screws.every(view => Math.sin(view.azimuth) > .9 && view.polar < .4)).toBe(true)
   for (const n of [34, 35]) expect(Math.sin(directions.get(content.steps[n - 1].id)![0].azimuth)).toBeCloseTo(1)
-  for (const n of [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 61]) {
+  for (const n of [41, 42, 43, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 61]) {
     expect.soft(Math.cos(directions.get(content.steps[n - 1].id)![0].azimuth), String(n)).toBeCloseTo(-1)
   }
 })

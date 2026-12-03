@@ -23,7 +23,8 @@ def key_a_profile(clearance=0):
     return [(-x, -y), (x, -y), (x, y), (-x+.8, y), (-x, y-.8)]
 
 
-def add_headers(root, board_point, resin, metal, gold, silk):
+def add_headers(root, board_point, resin, metal, gold, silk, *, usb3=('U32G1_89', 236.5, 127),
+                usbc=('U32_C10', 236.5, 147.5), panel_x=231):
     def header(name, x, row, rotation=0):
         part = empty(name, board_point(x, row), (0, 0, rotation), root)
         part['certainty'] = 'hint'  # centres estimated from ASUS 1-2
@@ -34,7 +35,7 @@ def add_headers(root, board_point, resin, metal, gold, silk):
             if n not in missing:
                 box('Header pin', (side, side, height), (x, y, floor+height/2), mat=gold, parent=part)
 
-    for name, x, cols, missing in [('PANEL', 231, 10, {10, 13, 17}), ('AAFP', 46, 5, {8})]:
+    for name, x, cols, missing in [('PANEL', panel_x, 10, {10, 13, 17}), ('AAFP', 46, 5, {8})]:
         part = header(name, x, 300)
         width = cols*2.54
         slab('Pin carrier', rounded(rect(0, 0, width, 5.08), .25), 1.6, 2.4, resin, part)
@@ -52,16 +53,18 @@ def add_headers(root, board_point, resin, metal, gold, silk):
                                ('HDD', -12.7, -3.60), ('RESET', -7.62, -3.60)]:
                 label('Pair legend', text, 1.02, (x, y, 1.70), silk, part)
 
-    usb = header('U32G1_89', 236.5, 127, -90)
+    usb_name = usb3[0]
+    usb = header(*usb3, -90)
     outer = rounded(rect(0, 0, 22.65, 7.0), .24)
     slab('USB 3.0 floor', outer, 1.6, 1.2, resin, usb)
     slab('USB 3.0 keyed shroud', outer, 2.8, 5.1, resin, usb, holes=[usb3_profile(.16)])
     # In this frame site 1 is the absent corner (USB pin 20), upper left in ASUS 1-4.
     pins(usb, grid(10, 2.0), {1}, 2.8, 3.8, .5)
     empty('SLOT_mb.usb3', (0, 0, 2.85), parent=usb)
-    label('USB header legend', 'U32G1_89', 1.55, (-8, -5.1, 1.69), silk, usb)
+    label('USB header legend', usb_name, 1.55, (-8, -5.1, 1.69), silk, usb)
 
-    usbc = header('U32_C10', 236.5, 147.5, -90)
+    usbc_name = usbc[0]
+    usbc = header(*usbc, -90)
     mating = empty('Key-A mating frame', rot_deg=(0, 0, 180), parent=usbc)
     outer = rounded(rect(0, 0, 13.1, 5.55), .27)
     slab('Key-A floor', outer, 1.6, 1.2, resin, mating)
@@ -73,7 +76,7 @@ def add_headers(root, board_point, resin, metal, gold, silk):
             x = (i-4.5)*.8 + sign*.2
             box('Key-A contact', (.38, .17, 2.25), (x, sign*1.015, 4.18), mat=gold, parent=mating)
     empty('SLOT_mb.usbc', (0, 0, 2.85), parent=usbc)
-    label('Key-A legend', 'U32_C10', 1.55, (-5.8, -4.25, 1.69), silk, usbc)
+    label('Key-A legend', usbc_name, 1.55, (-5.8, -4.25, 1.69), silk, usbc)
 
 
 def build_plug(kind, handle):

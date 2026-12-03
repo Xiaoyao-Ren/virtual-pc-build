@@ -33,7 +33,7 @@ function readView() {
     canvas: rect(document.querySelector('canvas')).toJSON(), hint: [...document.querySelectorAll('.gesture-hint:not([hidden]), .notice')].map(el => el.textContent).join(' ') }
 }
 
-export async function walk(client, mode, output) {
+export async function walk(client, mode, output, original = true, singleStep = false) {
   const { evaluate, send } = client
   const view = () => evaluate('(' + readView.toString() + ')()')
   const measure = (name, ...args) => evaluate('window.__bench.' + name + '(...' + JSON.stringify(args) + ')')
@@ -94,7 +94,12 @@ export async function walk(client, mode, output) {
     const previous = !item.tray && (await view()).press?.count
     await event('down', xy)
     if (!item.tray) {
-      const actual = (await view()).press
+      // CDP can acknowledge a touch before Chrome dispatches its pointerdown.
+      let actual = (await view()).press
+      for (let i = 0; i < 10 && (!actual || actual.count === previous); i++) {
+        await delay(16)
+        actual = (await view()).press
+      }
       if (body) rows.at(-1).bodyPresses.push({ part: item.part, xy, node: actual?.node })
       assert(actual && actual.count !== previous && actual.part === item.part && (body || item.handle === 'PART_ROOT' || actual.handle === item.handle || actual.node === item.handle),
         '实际按下的实体与可见提示不一致 ' + JSON.stringify({ item, xy, actual }))
@@ -128,6 +133,8 @@ export async function walk(client, mode, output) {
     throw Error('沿可见箭头拖动后没有推进 ' + item.arrow)
   }
   async function turn(v, item) {
+    const { visible, blocked } = await measure('turnVisibility', item.part, item.handle, ...item.xy, true)
+    assert(visible >= 7, `旋拧处被遮挡 ${item.handle}（可见 ${visible}/9 点，遮挡物 ${[...new Set(blocked)].join('、')}）`)
     await press(item, false, v.canvas)
     const [cx, cy] = item.xy
     const radius = turnRadius(item.xy, v.canvas, randomTurn)
@@ -219,11 +226,19 @@ export async function walk(client, mode, output) {
     await evaluate('(' + startCameraMeter.toString() + ')()')
     await delay(900)
     let v = await settled()
+    const stepCount = await evaluate("document.querySelectorAll('.step-list li').length")
+    if (original) assert.equal(stepCount, 66)
+    if (singleStep) lastNumber = v.number - 1
     for (;;) {
       if (client.errors.length) throw Error(client.errors.join('\n'))
+      if (singleStep && rows.length && rows[0].step !== v.step) {
+        const camera = measureCamera(await evaluate('window.__cameraMeter.samples')).get(rows[0].step)
+        if (camera) console.log('步内镜头', rows[0].step, camera.within.toFixed(2))
+        return rows
+      }
       if (v.bios && !v.step) {
         await showBiosReadout()
-        await photograph('67-BIOS')
+        await photograph(String(stepCount + 1) + '-BIOS')
         break
       }
       if (!v.step) {
@@ -272,8 +287,13 @@ export async function walk(client, mode, output) {
       v = await settled()
       assert(signature(v) !== before, "操作后引导没有推进 " + v.step + " " + v.hint)
     }
-    assert.equal(rows.length, 66)
+    assert.equal(rows.length, stepCount)
     const meter = measureCamera(await evaluate('window.__cameraMeter.samples'))
+    const excessMotion = rows.flatMap(row => {
+      const camera = meter.get(row.step)
+      return camera && camera.within > (exceptions[row.step]?.max ?? 15) ? [[row.step, camera.within.toFixed(2)]] : []
+    })
+    if (excessMotion.length) console.warn('超过步内镜头预算', JSON.stringify(excessMotion))
     for (const row of rows) {
       row.camera = meter.get(row.step)
       assert(row.camera, '缺少镜头采样 ' + row.step)
@@ -284,6 +304,7 @@ export async function walk(client, mode, output) {
     }
     return rows
   } catch (error) {
+    if (held) await event('up')
     await photograph('failure')
     console.error(JSON.stringify(await view()))
     throw error

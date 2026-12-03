@@ -20,8 +20,8 @@ export interface Framing {
   alignment?: { polar: number; azimuth: number }
 }
 
-const psuCableHeads = ['epsPsu', 'atx24Psu', 'atx10', 'pciePsu']
-const psuCableSteps = ['s.epsPsu', 's.atx24Psu', 's.pciePsu']
+const psuCableHeads = ['epsPsu', 'epsPsu2', 'atx24Psu', 'atx10', 'pciePsu', 'pciePsu2']
+const psuCableSteps = ['s.epsPsu', 's.epsPsu2', 's.atx24Psu', 's.pciePsu', 's.pciePsu2']
 const caseCarryParts = ['rearFan', 'motherboard', 'glassPanel', 'psu', 'psuBracket', ...psuCableHeads]
 
 export function cableDetail(content: Content, build: BuildState, guide: ReturnType<typeof stepGuidance>) {
@@ -125,8 +125,13 @@ export function benchZoom(height: number) {
   return Math.max(1, 426 / Math.max(1, height))
 }
 
-export type HdmiTarget = 'gpu.hdmi' | 'mb.hdmi' | 'outputs'
+type HdmiPort = 'gpu.hdmi' | 'gpu.hdmi2' | 'mb.hdmi'
+export type HdmiTarget = HdmiPort | 'outputs'
 export type RearFocus = 'psu.ac' | HdmiTarget | 'acPlug' | 'hdmiPlug'
+
+export function isHdmiPort(id?: string | null): id is HdmiPort {
+  return id === 'gpu.hdmi' || id === 'gpu.hdmi2' || id === 'mb.hdmi'
+}
 
 interface PowerView { focus?: RearFocus; subject?: Vec3; azimuth?: number }
 
@@ -178,17 +183,19 @@ export function frameFor(kind: FramingKind, width: number, height: number, ctx: 
     target, fov, alignment: { polar, azimuth },
     distance: span * Math.max(1, height / Math.max(width, 1)) * benchZoom(height) / (2 * Math.tan(MathUtils.degToRad(fov / 2))),
   })
-  if (kind === 'detail' && ctx.detail) {
+  if (kind === 'detail' && ctx.detail && !(ctx.shot?.kind === 'detail' && ctx.shot.lens)) {
     const [source, target] = ctx.detail
     const middle = source.clone().lerp(target, .5).toArray()
     if (ctx.detailPart === 'atx10') return shot(middle, Math.max(.10, source.distanceTo(target) * 1.6), MathUtils.degToRad(55), MathUtils.degToRad(275))
-    const span = Math.max(source.distanceTo(target) * 1.6, .16)
+    // Keep the adjacent 20-mm-pitch EPS sockets individually reachable on a phone.
+    const minimumSpan = ctx.detailPart === 'epsCpu2' ? .096 : .16
+    const span = Math.max(source.distanceTo(target) * 1.6, minimumSpan)
     // A 60° horizontal shot clears the case rim. Fit the same span on a tall
     // canvas by dollying back once the vertical lens reaches its portrait limit.
     const aspectScale = Math.max(1, height / Math.max(width, 1)) * benchZoom(height)
     // The EPS head hangs directly below the folded rear rail. At 390 × 844
     // its centre is occluded up to 84°, but is reachable at 85°.
-    const limit = ctx.detailPart === 'epsCpu' ? 85 : 75
+    const limit = (ctx.detailPart === 'epsCpu' || ctx.detailPart === 'epsCpu2') ? 85 : 75
     const fov = Math.min(limit, MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 6) * aspectScale)))
     const panel = ctx.detailPart === 'fpPwr' || ctx.detailPart === 'fpPled'
     return shot(middle, span, panel ? PANEL_POLAR : inCasePolar, inCaseAzimuth, fov)
@@ -206,7 +213,7 @@ export function frameFor(kind: FramingKind, width: number, height: number, ctx: 
   if (kind === 'powerTop') return shot(ctx.subject ?? casePoint(.181, .1722, -.223), .105, 1.40, Math.PI)
   if (kind === 'powerRear') {
     const loose = ctx.focus === 'acPlug' || ctx.focus === 'hdmiPlug'
-    const hdmi = ctx.focus === 'gpu.hdmi' || ctx.focus === 'mb.hdmi'
+    const hdmi = isHdmiPort(ctx.focus)
     const span = ctx.focus === 'outputs' ? .215 : hdmi ? .045 : loose ? .077 : .084
     return shot(ctx.subject ?? casePoint(-.218, .0702, .17), span, loose ? .66 : MAX_POLAR, ctx.azimuth ?? -Math.PI / 2)
   }
@@ -367,7 +374,9 @@ export function createFramingMotion(camera: PerspectiveCamera, orbitTarget: Vect
           orbit.theta += azimuthDelta * step
           nominalAzimuth += azimuthDelta * step
           const previousPhi = orbit.phi
-          orbit.phi = MathUtils.clamp(previousPhi + polarDelta * step, 1e-6, MAX_POLAR)
+          // Downward-facing sockets on an upright case have an authored low eye point.
+          const limit = Math.max(MAX_POLAR, request?.aligned ? request.polar : 0, previousPhi)
+          orbit.phi = MathUtils.clamp(previousPhi + polarDelta * step, 1e-6, limit)
           nominalPolar += orbit.phi - previousPhi
           sightline.setFromSpherical(orbit)
         }

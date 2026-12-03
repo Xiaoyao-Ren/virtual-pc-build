@@ -1,5 +1,6 @@
+import { packModel } from './pack-model.mjs'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -35,4 +36,23 @@ for (const name of names) {
     process.exitCode = result.status || 1
     break
   }
+  await packModel(join(models, name + '.glb'))
+}
+
+const pickerModels = new Set(['case_north', 'case_north_xl', 'gpu_rtx5090_fe', 'gpu_rtx5070_fe', 'gpu_pulse9070xt', 'gpu_dual5060ti', 'gpu_pulse9060xt', 'psu_rm850x', 'psu_rm1000x'])
+const thumbnails = names.filter(name => pickerModels.has(name))
+for (const [glass, chassis] of [['case_glass_panel', 'case_north'], ['case_glass_north_xl', 'case_north_xl'], ['case_north_xl_top', 'case_north_xl']]) {
+  if (names.includes(glass) && !thumbnails.includes(chassis) && existsSync(join(models, chassis + '.glb'))) {
+    thumbnails.push(chassis)
+  }
+}
+// The XL studio image is an assembly. A targeted first build can produce the panels in any order.
+const ready = thumbnails.filter(model => model !== 'case_north_xl' ||
+  ['case_glass_north_xl', 'case_north_xl_top'].every(panel => existsSync(join(models, panel + '.glb'))))
+if (!process.exitCode && ready.length) {
+  const result = spawnSync(blender, [
+    '-b', '--factory-startup', '--python-exit-code', '1', '-P', join(root, 'blender/catalog_thumbnails.py'),
+    '--', join(outputRoot, 'public'), ...ready,
+  ], { cwd: root, stdio: 'inherit' })
+  if (result.status !== 0) process.exitCode = result.status ?? 1
 }

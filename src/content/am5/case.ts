@@ -1,5 +1,5 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
-import type { ActionDef, Blocker, Cond, GestureStage, PartDef, PivotPoses, Placement, SlotDef, SourceRef, Transform, Vec3 } from '../../engine/types'
+import type { ActionDef, Blocker, Cond, Content, GestureStage, PartDef, PivotPoses, Placement, SlotDef, SourceRef, Transform, Vec3 } from '../../engine/types'
 import { unplugBoardPower } from './cables'
 import { unplugCaseFan } from './fans'
 import { unplugFrontPanel } from './frontpanel'
@@ -19,19 +19,52 @@ export const caseModel = {
 
 // These pivots have board-aligned rest axes. Their rest origins cancel when subtracting
 // the desk and seated positions. The parked M.2 grip is flipped, so undo that rotation.
-export function transferStages(stage: GestureStage, parked: Transform & { pos: Vec3 }, returning: boolean): GestureStage[] {
-  const direction = new Vector3(...caseModel.position).add(new Vector3(...caseModel.trayOrigin)).sub(new Vector3(...parked.pos))
+function transferAxis(parked: Transform & { pos: Vec3 }, returning: boolean, boardDeskX = 0, reversed = false): Vec3 {
+  const direction = new Vector3(...caseModel.position).add(new Vector3(...caseModel.trayOrigin))
+  direction.x -= boardDeskX
+  // The Z790 M.2 cover is mounted in a frame rotated 180° about the board normal.
+  if (reversed) direction.set(-direction.x, direction.y, -direction.z)
+  direction.sub(new Vector3(...parked.pos))
   if (returning) {
     const rotation = new Euler()
     for (const { axis, deg } of parked.rot ?? []) rotation[axis] = MathUtils.degToRad(deg)
     direction.applyQuaternion(new Quaternion().setFromEuler(rotation).invert())
   } else direction.negate()
+  return direction.normalize().toArray()
+}
+
+export function withBoardWorkingRoom(content: Content, xl: boolean): Content {
+  // The XL front intake and the padded upright cradle project into the original flat-board area.
+  // Move the board and its tower preparation position together. Parked board mechanisms follow its home.
+  const x = 0.165
+  const intel = content.parts.some(part => part.model === 'motherboard_z790_atx')
+  const blockedReturn = content.gestures.find(stage => stage.id === 'm2.heatsink.return.inCase')?.live[0]
+  const move = (node: string, pos: Vec3): PivotPoses => ({ part: 'bench', node, rules: [{ when: { all: [] }, pose: { pos } }] })
+  return {
+    ...content,
+    poses: [move('PIVOT_bench.boardArea', [x, 0, 0]), ...(xl ? [move('SLOT_bench.glassDesk', [0, 0, .050])] : []), ...content.poses],
+    gestures: content.gestures.map(stage => {
+      if (stage.part !== 'motherboard' || !stage.id.endsWith('.inCase')) return stage
+      const track = stage.live[0] ?? (stage.id.startsWith('m2.heatsink.blocked') ? blockedReturn : undefined)
+      if (!track) return stage
+      const returning = track.from.anchor === 'home'
+      const parked = returning ? track.from : track.to
+      if (!parked.pos || parked.anchor !== 'home') return stage
+      const axis = transferAxis({ ...parked, pos: parked.pos }, returning, x, intel && stage.id.startsWith('m2.heatsink.'))
+      const live = xl ? stage.live.map(t => ({ ...t, via: t.via?.map(p =>
+        p.pos ? { ...p, pos: [p.pos[0], p.pos[1] + .025, p.pos[2]] as Vec3 } : p) })) : stage.live
+      return { ...stage, axis, live }
+    }),
+  }
+}
+
+export function transferStages(stage: GestureStage, parked: Transform & { pos: Vec3 }, returning: boolean): GestureStage[] {
   const height = caseModel.rimHeight + 0.035
   const aboveDesk: Transform = { ...parked, pos: [parked.pos[0], height, parked.pos[2]] }
   return [
     { ...stage, when: { all: [stage.when, { placed: 'motherboard', in: 'desk.board' }] } },
     { ...stage, id: stage.id + '.inCase', when: { all: [stage.when, boardInCase] },
-      axis: direction.normalize().toArray(), distance: 0.19,
+      axis: transferAxis(parked, returning), distance: 0.19,
       live: stage.live.map(track => {
         const aboveBoard: Transform = { ...(returning ? track.to : track.from), pos: [0, height, 0] }
         return { ...track, via: returning ? [aboveDesk, aboveBoard] : [aboveBoard, aboveDesk] }

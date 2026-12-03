@@ -74,6 +74,8 @@ function coolerLeadBends(rotation: Rotation, headers: string[], names: string[])
 
 export const coolerFanPlug: PartDef = { id: 'coolerFanPlug', kind: 'fanPlug', name: '风扇线', model: 'fan_plug_4pin', slotKinds: ['fanPlug'], grips: ['HANDLE_plug.body'], autoAlign: true,
   tether: { host: 'coolerFan', node: 'CABLE_fan.out', lengthMm: coolerModel.cableLengthMm,
+    // Rise above CPU_FAN before bending, leaving the adjacent DIMM and ATX screw J clear.
+    approaches: { 'mb.fan.CPU_FAN': [0, .025, -.005] },
     route: [
       ...coolerLeadBends(0, sideHeaders, ['Ram']), ...coolerLeadBends(180, sideHeaders, ['Io']),
       ...coolerLeadBends(0, bottomHeaders, ['DimmCorner']), ...coolerLeadBends(180, bottomHeaders, ['IoFins', 'IoPipes', 'M2Edge']),

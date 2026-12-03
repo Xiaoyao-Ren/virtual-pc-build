@@ -55,9 +55,14 @@ export async function checkLayouts({ evaluate, send }) {
         const r = el.getBoundingClientRect()
         return r.width < 44 || r.height < 44
       }).map(el => el.textContent.trim().slice(0, 30))
-      resolve({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, small })
+      const covered = controls.filter(el => el.closest('.top-bar, .framing-toggle')).filter(el => {
+        const r = el.getBoundingClientRect()
+        return !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      }).map(el => el.getAttribute('aria-label') || el.textContent.trim())
+      resolve({ width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, small, covered })
     })))`)
     results.push({ width, height, ...result })
+    assert.deepEqual(result.covered, [], '工具栏控件被遮挡 @' + width)
     assert.equal(result.scroll, width, '页面横向溢出 ' + JSON.stringify(result))
     assert.deepEqual(result.small, [], 'HTML 控件小于 44 CSS px @' + width)
   }

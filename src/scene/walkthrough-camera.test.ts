@@ -1,28 +1,33 @@
 import { Box3, MathUtils, Mesh, PerspectiveCamera, Raycaster, Spherical, Vector2, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { am5Content } from '../content/am5'
+import { buildContent, defaultSelection } from '../content/builds'
+import { screwFaceVisibility, visualMeshes } from './visible-surface'
 import { turnScrews } from '../content/am5/m2'
-import { canLift } from '../engine/apply'
+import { applyAction, canLift } from '../engine/apply'
 import { guidedStep, nextStep } from '../engine/guide'
 import { demoState, stateForStep } from '../engine/presets'
 import { TURN_GUIDE_RADIUS_PX } from '../interaction/turn'
 import { gripPoint, turnPivot } from './gesture-geometry'
 import { modelBounds } from './snap'
 import { stepGuidance } from './step-guidance'
-import { loadBuild, loadModel } from '../models/build-fixture'
+import { initialDeskLeads, loadBuild, loadModel } from '../models/build-fixture'
 import { benchCamera, benchZoom, chooseFraming, frameFor, resolveShot, stepShot, viewingRearFanMount, initialOrbitTarget, type PsuWorkArea } from './bench-camera'
 
-async function workView(step: string, width: number, height: number, psuArea?: PsuWorkArea, carrying?: string, build = stateForStep(am5Content, step)) {
+async function workView(step: string, width: number, height: number, psuArea?: PsuWorkArea, carrying?: string, build = stateForStep(am5Content, step), content = am5Content, includeLeads = false) {
   const boardInCase = build.placements.motherboard.slot === 'case.tray'
-  const { scene, node } = await loadBuild(build)
+  const { scene, node } = await loadBuild(build, content)
   const boardOrigin = node('motherboard', 'PART_ROOT').getWorldPosition(new Vector3()).toArray()
-  const definition = guidedStep(am5Content.steps.find(s => s.id === step)!, build)
-  const draggedPart = am5Content.parts.find(p => p.id === carrying)
-  const input = { step: definition, draggedPart, build, content: am5Content }
-  const shot = stepShot(build, definition, draggedPart, am5Content)
-  const anchor = shot && (shot.anchor.includes(':') ? node(...shot.anchor.split(':') as [string, string])
-    : node(am5Content.slots.find(s => s.id === shot.anchor)!.host, 'SLOT_' + shot.anchor))
-  const frame = frameFor(psuArea ? 'case' : chooseFraming(input), width, height, { shot: resolveShot(shot, anchor, shot?.secondAnchor ? node(am5Content.slots.find(s => s.id === shot!.secondAnchor)!.host, 'SLOT_' + shot.secondAnchor) : undefined), carrying, rearFanMount: viewingRearFanMount(input), glassMounted: build.placements.glassPanel?.slot === 'case.side', boardOrigin, boardInCase, towerOut: !!build.placements.cooler, psuArea,
+  const definition = guidedStep(content.steps.find(s => s.id === step)!, build)
+  const draggedPart = content.parts.find(p => p.id === carrying)
+  const input = { step: definition, draggedPart, build, content }
+  const shot = stepShot(build, definition, draggedPart, content)
+  function subject(key?: string) {
+    if (!key) return
+    if (key.includes(':')) return node(...key.split(':') as [string, string])
+    return node(content.slots.find(s => s.id === key)!.host, 'SLOT_' + key)
+  }
+  const frame = frameFor(psuArea ? 'case' : chooseFraming(input), width, height, { shot: resolveShot(shot, subject(shot?.anchor), subject(shot?.secondAnchor)), carrying, rearFanMount: viewingRearFanMount(input), glassMounted: build.placements.glassPanel?.slot === 'case.side', boardOrigin, boardInCase, towerOut: !!build.placements.cooler, psuArea,
     subject: psuArea === 'deskSockets' ? node('psu', 'SLOT_psu.cpuPcie2').getWorldPosition(new Vector3()).toArray() : undefined })
   const orbit = new Spherical().setFromVector3(new Vector3(...benchCamera.position).sub(new Vector3(...initialOrbitTarget(width, height))))
   const camera = new PerspectiveCamera(frame.fov, width / height, .002, 5)
@@ -34,13 +39,21 @@ async function workView(step: string, width: number, height: number, psuArea?: P
   camera.updateMatrixWorld()
   const meshes: Mesh[] = []
   scene.traverseVisible(obj => { if (obj instanceof Mesh) meshes.push(obj) })
+  if (includeLeads) for (const lead of await initialDeskLeads(content, build, node)) meshes.push(...lead.meshes)
   const ray = new Raycaster()
   function hit(aim: Vector3, dx = 0, dy = 0) {
     const p = aim.clone().project(camera)
     ray.setFromCamera(new Vector2(p.x + 2 * dx / width, p.y - 2 * dy / height), camera)
     return ray.intersectObjects(meshes, false)[0]?.object
   }
-  return { node, hit, camera }
+  function coverage(part: string, name: string) {
+    const head = node(part, name), p = turnPivot(head).getWorldPosition(new Vector3()).project(camera)
+    return screwFaceVisibility(visualMeshes(head), meshes, (dx, dy) => {
+      ray.setFromCamera(new Vector2(p.x + 2 * dx / width, p.y - 2 * dy / height), camera)
+      return ray
+    })
+  }
+  return { node, hit, camera, coverage }
 }
 
 it('shows both spring screw heads outside the fin stack', async () => {
@@ -406,6 +419,103 @@ it.each([[1440, 800], [390, 844]])('两种电源朝向下四个螺丝头都可�
       expect(h / 2 - Math.abs(pixel.y)).toBeGreaterThan(TURN_GUIDE_RADIUS_PX)
       for (const other of centers) expect(pixel.distanceTo(other)).toBeGreaterThan(2 * TURN_GUIDE_RADIUS_PX)
       centers.push(pixel)
+    }
+  }
+})
+
+it.each([[1103, 674], [390, 267]])('keeps the ends of all eight motherboard screws visible with hanging leads at %i × %i', async (w, h) => {
+  const content = buildContent(defaultSelection), step = 's.mbScrewsTighten'
+  const state = stateForStep(content, step), holes = [...'FJMCLAGK']
+  for (const turn of [0, 1]) {
+    for (const hole of holes) {
+      state.flags[`mbScrew.${hole}.turn0`] = turn === 0
+      state.flags[`mbScrew.${hole}.turn1`] = turn === 1
+    }
+    const { coverage } = await workView(step, w, h, undefined, undefined, state, content, true)
+    for (const hole of holes) {
+      const result = coverage('mbScrews', 'HANDLE_mbScrew.' + hole)
+      expect(result.visible, `${hole} at ${turn}: ${result.blocked.join(', ')}`).toBeGreaterThanOrEqual(7)
+    }
+  }
+})
+
+const radiatorKits = (['am5', 'z790'] as const).flatMap(platform =>
+  (['north', 'northxl'] as const).flatMap(chassis => {
+    const coolers = chassis === 'north' ? ['nautilus240'] as const : ['nautilus240', 'nautilus360'] as const
+    return coolers.map(cooler => ({ platform, chassis, cooler }))
+  }))
+
+const workViewports = [[390, 267], [1103, 674]] as const
+
+it.each(radiatorKits)('$platform/$chassis/$cooler exposes all four corners of every parked radiator fan', async options => {
+  const content = buildContent({ ...options, gpu: 'rtx5070fe', psu: 'rm850x' })
+  for (const part of content.parts.filter(p => /^aioFan\d+$/.test(p.id))) {
+    const index = part.id.slice('aioFan'.length), step = 's.aioFan' + index
+    const placed = applyAction(content, stateForStep(content, step), { type: 'place', part: part.id, slot: 'rad.fan' + index, rotation: 0 })
+    if (!placed.ok) throw Error(placed.reason)
+    for (const [w, h] of workViewports) {
+      const { coverage, camera, node } = await workView(step, w, h, undefined, undefined, placed.state, content, true)
+      for (let corner = 1; corner <= 4; corner++) {
+        const name = 'HANDLE_fan.long' + corner, face = coverage(part.id, name)
+        expect(face.visible, `${step}/${corner}: ${face.blocked.join(', ')}`).toBe(9)
+        const centre = turnPivot(node(part.id, name)).getWorldPosition(new Vector3()).project(camera)
+        const edgeDistance = Math.min((1 - Math.abs(centre.x)) * w / 2, (1 - Math.abs(centre.y)) * h / 2)
+        expect(edgeDistance).toBeGreaterThan(28)
+      }
+    }
+  }
+})
+
+it.each(radiatorKits)('$platform/$chassis/$cooler exposes the pump nuts during both tightening passes', async options => {
+  const content = buildContent({ ...options, gpu: 'rtx5070fe', psu: 'rm850x' })
+  const step = content.steps.find(s => s.id === 's.aioNuts')!
+  let state = stateForStep(content, step.id)
+  for (const pass of [0, 1]) {
+    for (const [w, h] of workViewports) {
+      const { coverage } = await workView(step.id, w, h, undefined, undefined, state, content, true)
+      for (let nut = 1; nut <= 4; nut++) {
+        const face = coverage('cooler', 'HANDLE_pump.nut' + nut)
+        expect(face.visible, `nut ${nut}, pass ${pass + 1}: ${face.blocked.join(', ')}`).toBe(9)
+      }
+    }
+    if (pass === 0) for (const action of step.solution.slice(0, 4)) {
+      const turned = applyAction(content, state, action)
+      if (!turned.ok) throw Error(turned.reason)
+      state = turned.state
+    }
+  }
+})
+
+it.each([[390, 267], [1103, 674]])('exposes the 24-pin grip beside both installed 240 mm hoses at %i × %i', async (width, height) => {
+  const content = buildContent({ platform: 'am5', chassis: 'north', cooler: 'nautilus240', gpu: 'pulse9070xt', psu: 'rm850x' })
+  const state = stateForStep(content, 's.atx24Mb')
+  const { node, hit } = await workView('s.atx24Mb', width, height, undefined, undefined, state, content, true)
+  const handle = node('atx24Psu', 'CABLE_atx24Psu.out').getObjectByName('HANDLE_atx24Mbbody')!
+  const grip = new Box3().setFromObject(handle, true).getCenter(new Vector3())
+  expect(hit(grip)?.userData.name).toBe('HANDLE_atx24Mb.body')
+})
+
+it.each([[390, 316], [1103, 729]])('shows the loose Radeon 8-pin at each shroud opening, including after swapping the leads, at %i × %i', async (w, h) => {
+  const content = buildContent({ platform: 'am5', chassis: 'north', cooler: 'nautilus240',
+    gpu: 'pulse9070xt', psu: 'rm850x', storage: 'nm790-dm008' })
+  const setups = [['s.pcieGpu', 'pciePsu'], ['s.pcieGpu2', 'pciePsu2'], ['s.pcieGpu2', 'pciePsu']]
+  for (const [step, source] of setups) {
+    const state = stateForStep(content, step)
+    if (step === 's.pcieGpu2' && source === 'pciePsu') {
+      state.placements.pcieGpu2 = state.placements.pcieGpu
+      delete state.placements.pcieGpu
+    }
+    const { node, hit, camera } = await workView(step, w, h, undefined, undefined, state, content, true)
+    const handle = node(source, 'CABLE_pciePsu.out').getObjectByName('HANDLE_pcieGpubody')!
+    const grip = new Box3().setFromObject(handle, true).getCenter(new Vector3())
+    const front = hit(grip)
+    expect(front && handle.getObjectById(front.id), step + ' ' + source + ' behind ' + front?.name).toBeDefined()
+    const socket = node('gpu', step === 's.pcieGpu' ? 'SLOT_gpu.pcie8' : 'SLOT_gpu.pcie8b')
+    const points = [grip, socket.getWorldPosition(new Vector3())]
+    for (const point of points) {
+      const ndc = point.project(camera)
+      expect((1 - Math.abs(ndc.x)) * w / 2).toBeGreaterThan(25)
+      expect((1 - Math.abs(ndc.y)) * h / 2).toBeGreaterThan(25)
     }
   }
 })

@@ -1,11 +1,10 @@
 import { memo, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { useStore, type StoreApi } from 'zustand'
 import { canDispatchPowerCommand, type AppState } from '../app/store'
-import { hdmiPlugAt, modelPlacement } from '../content/am5/power'
+import { modelPlacement } from '../engine/poses'
 import { evalCond } from '../engine/cond'
-import { normalPostSources, trainingSources } from '../content/sources'
 import { postLeds, PostTimelineContext, PostTimelineProvider, type PostTimeline } from '../scene/post-timeline'
-import { fanErrorLines } from '../scene/monitor-screen'
+import { fanErrorLines, firmwareDrives } from '../scene/monitor-screen'
 import type { BuildState, Content, PostResult, PostRuleDef, SourceRef } from '../engine/types'
 
 const stoppedTitles = { power: '按开机键没有反应', CPU: '自检停在 CPU', DRAM: '自检停在内存',
@@ -14,7 +13,7 @@ const stoppedTitles = { power: '按开机键没有反应', CPU: '自检停在 CP
 function resultTitle(post: PostResult, screen: PostTimeline['screen']) {
   if (post.outcome === 'paused') return '模拟在通电前停下'
   if (post.outcome === 'no-display') return '独显没有画面'
-  if (post.fatal?.id === 'post.noEps') return '先检查 ATX_12V_1 的完整 8 针'
+  if (post.fatal?.id === 'post.noEps') return post.fatal.message.replace(/。$/, '')
   if (post.outcome === 'no-power') return '按开机键没有反应'
   if (post.fatal) return post.stage ? stoppedTitles[post.stage] : '自检未通过'
   if (screen === 'fan-error') return 'CPU 风扇转速报错'
@@ -31,7 +30,7 @@ function Sources({ label, content, refs }: { label: string; content: Content; re
 }
 
 function RuleItem({ rule, content, repair, check }: { check?: boolean; rule: PostRuleDef; content: Content; repair: AppState['repair'] }) {
-  return <li>
+  return <li data-rule={rule.id}>
     <small>{check ? '装配检查' : rule.outcome === 'paused' ? '通电前检查' : rule.severity === 'fatal' ? '排查' : '装配提醒'} · {rule.certainty === 'confirmed' ? '已确认' : '提示'}</small>
     <p><strong>{rule.message}</strong></p>
     <p>{rule.explanation}</p>
@@ -45,18 +44,19 @@ function Readout({ timeline, content, repair, confirmF1, displayNote }: {
 }) {
   const { lit, checking, post, screen: image, training, f1Confirmed, displayHint } = timeline
   const breaks = !timeline.build.flags['power.on'] ? content.power?.breaks?.filter(row => !evalCond(row.ready, timeline.build)) : undefined
+  const disks = image === 'bios' ? firmwareDrives(content.bios, timeline.build).filter(disk => disk.detected) : undefined
   const rules = post.fatal ? [post.fatal, ...post.warnings] : post.warnings
   return <div className="post-readout">
     <h3 aria-live="polite">{checking ? '正在自检' : resultTitle(post, image)}</h3>
     <ol className="post-leds" aria-label="Q-LED 指示灯">{postLeds.map(led =>
       <li key={led} data-led={led} aria-current={lit === led ? 'step' : undefined}>{led}</li>)}</ol>
     {post.fatal?.id === 'post.noAc' && <p>主机没有获得启动所需的电源。</p>}
-    {post.outcome === 'no-post' && <p>本次故障的风扇转态未模拟。</p>}
-    {post.outcome === 'ok' || post.outcome === 'no-display' ? <p>已接线并固定的风扇以慢速演示，转速为示意。</p> : null}
+    {post.outcome === 'no-post' && <p>本次故障的风扇转动状态未模拟。</p>}
+    {post.outcome === 'ok' || post.outcome === 'no-display' ? <p>已接线并固定的风扇以慢速演示。显卡风扇随供电启停，转速与温控策略为简化示意。</p> : null}
     {training && <div role="status">
       <p>首次或更换内存配置后可能较久无画面，请先等待。</p>
       <small>本演练的训练黄灯和时长均为示意。</small>
-      <Sources label="内存训练依据" content={content} refs={trainingSources} />
+      {content.bios?.sources && <Sources label="内存训练依据" content={content} refs={content.bios.sources.training} />}
     </div>}
     <section className="post-monitor" aria-label="显示器画面">
       {image === 'none' && <span>黑屏</span>}
@@ -68,14 +68,19 @@ function Readout({ timeline, content, repair, confirmF1, displayNote }: {
       {image === 'bios' && <><strong>BIOS</strong> 教学简图{f1Confirmed && post.screen === 'fan-error' && <p>CPU_FAN 未检测到转速</p>}</>}
     </section>
     {image === 'no-signal' && <p>“无信号”是显示器自身的提示，因机型而异。</p>}
-    {image === 'no-signal' && post.outcome === 'no-display' && displayHint && <>
+    {image === 'no-signal' && post.outcome === 'no-display' && !displayNote && displayHint && <>
       <p>{displayHint.message}</p>
       <Sources label="主板显示输出依据" content={content} refs={displayHint.sources} />
     </>}
     {image === 'fan-error' && <p>提示 · F1 错误画面为教学重绘。未检测到 CPU_FAN 转速时，固件可能报错并等待 F1。按屏幕提示按 F1 进入设置，在 Monitor 核对转速，未检测到时可能显示 N/A。</p>}
     {image === 'bios' && <>
+      {disks && <section aria-label="固件存储识别">
+        <h4>已识别的硬盘</h4>
+        {disks.length ? <ul>{disks.map(disk => <li key={disk.label}>{disk.label} · {disk.model}</li>)}</ul> : <p>未检测到硬盘。</p>}
+        <p>本演练使用空盘，没有可引导的操作系统。</p>
+      </section>}
       <p>真机开机时按 Del 或 F2 进入，本演练自动进入。遇到风扇转速报错时先按 F1。</p>
-      <Sources label="Q-LED 顺序、颜色与 BIOS 简图的出处" content={content} refs={normalPostSources} />
+      {content.bios?.sources && <Sources label="Q-LED 顺序、颜色与 BIOS 简图的出处" content={content} refs={content.bios.sources.firmware} />}
     </>}
     {!!breaks?.length && <>
       <h4>启动供电链的断点</h4>
@@ -111,7 +116,7 @@ const PowerAssist = memo(function PowerAssist({ store, build, repairAction }: Pa
   return <details className="post-assist" ref={details}><summary>辅助操作</summary>
     <div className="post-actions">{content.actions.filter(action => content.power?.allowedActions.includes(action.id)).map(action => {
       const head = action.cableHead
-      const sameSocket = head && (modelPlacement(build, head.part)?.slot ?? null) === head.target
+      const sameSocket = head && (modelPlacement(content, build, head.part)?.slot ?? null) === head.target
       const switchPosition = action.set['power.switch']
       const samePosition = switchPosition !== undefined && switchPosition === build.flags['power.switch']
       const unavailable = sameSocket || samePosition || !canDispatchPowerCommand(content, build, action.id)
@@ -144,11 +149,14 @@ function PostControls({ store, repairAction }: PanelProps) {
 
   const attempted = build.flags['power.attempt'] || build.flags['power.on']
   const mounting = attempted || !build.flags['power.ac'] ? [] : content.postRules.filter(rule => rule.inspectBeforeBoot && evalCond(rule.when, build))
-  const output = hdmiPlugAt(build)
+  const output = modelPlacement(content, build, 'hdmiPlug')?.slot
   let displayNote: string | undefined
-  if (result.outcome === 'ok' && output === 'monitor') displayNote = '显示线未接。'
-  if (result.outcome === 'ok' && output === 'mb.hdmi' && !build.placements.gpu) {
-    displayNote = '未安装独显。主板 HDMI 使用 7700X 核显输出。'
+  if (result.outcome === 'ok' && !output) displayNote = '显示线未接。'
+  if (result.outcome === 'ok' && result.screen !== 'no-signal' && content.bios?.integratedGraphics && output === 'mb.hdmi' && !build.placements.gpu) {
+    displayNote = '未安装独显。主板 HDMI 使用 ' + content.bios.cpu + ' 核显输出。'
+  }
+  if (output === 'mb.hdmi' && result.screen === 'no-signal' && content.bios?.integratedGraphics === false) {
+    displayNote = content.bios.cpu + ' 需要独立显卡输出。装好显卡并接好供电后，将 HDMI 线接到显卡挡板。'
   }
   return <section className="post-panel" aria-label="开机自检">
     <h2>开机自检</h2>

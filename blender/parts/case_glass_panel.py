@@ -4,7 +4,11 @@ from math import cos, pi, sin
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
-import case_dimensions as d
+xl = globals().get('north_xl', False)
+if xl:
+    import north_xl_dimensions as d
+else:
+    import case_dimensions as d
 from common import box, cylinder, empty, export_glb, material, parse_args, render_preview, reset_scene
 from profiles import circle, rect, rounded, slab
 
@@ -12,11 +16,13 @@ out, preview = parse_args()
 reset_scene()
 root = empty('PART_ROOT')
 hinge = empty('PIVOT_glass.panel', (0, -d.GLASS_HEIGHT/2, 0), parent=root)
-tint = material('Smoked tempered glass', (.103, .154, .166), .08, .13)
-tint.diffuse_color = (.103, .154, .166, .34)
-tint.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = .34
+glass_rgb = (.79, .87, .88) if xl else (.103, .154, .166)
+alpha = .12 if xl else .34
+tint = material('Clear tempered glass' if xl else 'Smoked tempered glass', glass_rgb, .08, .13)
+tint.diffuse_color = (*glass_rgb, alpha)
+tint.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = alpha
 tint.surface_render_method = 'BLENDED'
-steel = material('Bonded black steel', (.042, .049, .057), .68, .38)
+steel = material('Bonded white steel' if xl else 'Bonded black steel', (.75, .76, .73) if xl else (.042, .049, .057), .68, .38)
 fastener = material('Thumbscrew graphite', (.135, .145, .151), .76, .31)
 slab('HANDLE_glass.panel', rounded(rect(0, d.GLASS_HEIGHT/2, d.GLASS_DEPTH, d.GLASS_HEIGHT), d.SKIN),
      0, d.GLASS_THICK, tint, hinge)

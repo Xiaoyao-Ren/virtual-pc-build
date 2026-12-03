@@ -34,6 +34,17 @@ it('draws the rear seat in socket XY and keeps the tower desk footprint in socke
         expect(mesh.raycast).not.toBe(Mesh.prototype.raycast)
       }
     }
+    for (const preview of [false, true]) {
+      const socket = { ...am5Content.slots[0], matingFace: [.016, .007] as [number, number] }
+      await act(async () => { root.render(<SlotMarker slot={socket} preview={preview} />) })
+      scene.updateMatrixWorld(true)
+      const border = scene.getObjectByName('slot-marker')!.children
+      expect(border).toHaveLength(4)
+      for (const bar of border) {
+        const box = new Box3().setFromObject(bar)
+        expect(box.containsPoint(new Vector3(0, .0001, 0))).toBe(false)
+      }
+    }
     const multiple = am5Content.slots.find(s => s.id === 'mb.screws')!
     await act(async () => { root.render(<SlotMarker slot={multiple} />) })
     const cueBounds = new Box3().setFromObject(scene.getObjectByName('slot-marker')!)

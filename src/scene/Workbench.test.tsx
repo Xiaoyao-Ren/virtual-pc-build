@@ -4,13 +4,13 @@ import userEvent from '@testing-library/user-event'
 import App from '../App'
 import { Children, isValidElement, useContext, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { Group, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { Group, PerspectiveCamera, Scene, Spherical, Vector3 } from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import { am5Content as content } from '../content/am5'
 import { createInitialState } from '../engine/apply'
 import { completeState, demoState, stateForStep } from '../engine/presets'
 import type { FramingKind } from '../engine/types'
-import { benchCamera, frameFor } from './bench-camera'
+import { benchCamera, frameFor, MAX_POLAR } from './bench-camera'
 import { GestureContext } from './gesture-context'
 import { DragController } from './DragController'
 import { GestureController } from './GestureController'
@@ -21,7 +21,11 @@ import { BenchOrbit, Workbench, type InteractiveSceneProps } from './Workbench'
 
 const view = { size: { width: 900, height: 700 }, invalidate: vi.fn() }
 const camera = new PerspectiveCamera(benchCamera.fov)
-const controls = { object: camera, target: new Vector3(), update() { camera.lookAt(this.target) } }
+const controls = {
+  object: camera, target: new Vector3(), maxPolarAngle: Math.PI,
+  getPolarAngle() { return new Spherical().setFromVector3(camera.position.clone().sub(this.target)).phi },
+  update() { camera.lookAt(this.target) },
+}
 let frame: () => void
 vi.mock('@react-three/fiber', () => ({
   Canvas: vi.fn(() => null),
@@ -456,15 +460,15 @@ it('frames the loose 10-pin head and its modular socket together', () => {
   expect(orbitProps().detail?.part).toBe('atx10')
 })
 
-it('tracks a guided socket that registers or moves after the initial camera frame', () => {
+it.each(['case', 'detail'] as const)('tracks an authored %s socket with no pending cable cue', kind => {
   let now = 0
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   const settle = () => { frame(); now += 2000; frame() }
   const sockets = new Map<string, Group>()
   const gestures = { scene: new Scene(), pivots: new Map(), begin() {}, reject() {}, heldAxis: () => undefined, isActive: () => false }
-  const shot = { kind: 'case' as const, anchor: 'mount', offset: [0, 0, 0] as [number, number, number], lens: { span: .2, polar: .2, azimuth: 1 } }
+  const shot = { kind, anchor: 'mount', offset: [0, 0, 0] as [number, number, number], lens: { span: .2, polar: .2, azimuth: 1 } }
   render(<GestureContext.Provider value={gestures}>
-    <BenchOrbit enabled toolHeld={false} kind="case" towerOut={false} workShot={shot} sockets={sockets} />
+    <BenchOrbit enabled toolHeld={false} kind={kind} towerOut={false} workShot={shot} sockets={sockets} />
   </GestureContext.Provider>)
   settle()
   const socket = new Group()
@@ -474,6 +478,30 @@ it('tracks a guided socket that registers or moves after the initial camera fram
     settle()
     expect(controls.target.distanceTo(socket.position)).toBeLessThan(1e-8)
   }
+})
+
+it('lifts continuously from the downward-facing drive socket to the side-panel view', () => {
+  let now = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const sockets = new Map([['mount', new Group()]])
+  const gestures = { scene: new Scene(), pivots: new Map(), begin() {}, reject() {}, heldAxis: () => undefined, isActive: () => false }
+  const viewAt = (polar: number) => <GestureContext.Provider value={gestures}>
+    <BenchOrbit enabled toolHeld={false} kind="case" towerOut={false} sockets={sockets} workShot={{
+      kind: 'case', anchor: 'mount', offset: [0, 0, 0], lens: { span: .2, polar, azimuth: Math.PI },
+    }} />
+  </GestureContext.Provider>
+  camera.position.set(...benchCamera.position)
+  const { rerender } = render(viewAt(2.52))
+  frame(); now += 1000; frame()
+  expect(controls.getPolarAngle()).toBeCloseTo(2.52, 6)
+  rerender(viewAt(.86))
+  for (let i = 0; i < 6; i++) {
+    frame()
+    expect(controls.maxPolarAngle + 1e-9).toBeGreaterThanOrEqual(controls.getPolarAngle())
+    now += 100
+  }
+  expect(controls.getPolarAngle()).toBeCloseTo(.86, 6)
+  expect(controls.maxPolarAngle).toBe(MAX_POLAR)
 })
 
 it('zooms to a carried connector without turning a manually framed step on pickup or release', () => {

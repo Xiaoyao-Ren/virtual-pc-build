@@ -7,13 +7,17 @@ import { keyingReason, rotationReason, pcieRefs, psuInserted, sixOnly, unplugGpu
 import { screwTurns } from './screws'
 
 const gpuRefs = [{ id: 'asus.gpuInstall', note: 'I.1–3 机械安装、II 辅助供电、Q1 拆卸、Q6 挡板对位' }]
-const coverRefs = [{ id: 'fractal.north', note: '第 15 页，拆下相邻两片挡片，用原螺丝固定显卡挡板' }, ...gpuRefs, { id: 'asus.dualSpec' }, { id: 'asus.dualIo' }]
+const coverRefs = [{ id: 'fractal.north', note: '第 15 页，拆下相邻两片挡片，用原螺丝固定显卡挡板' }, ...gpuRefs, { id: 'gpu.spec' }, { id: 'gpu.ioPhoto' }]
 const cover = (row: number) => 'pciCover' + row
 const coverSlot = (row: number) => 'case.pci' + row
 const deskSlot = (row: number) => 'bench.pciCoverDesk' + row
 const gpuGrips = ['HANDLE_gpu.gripN', 'HANDLE_gpu.gripS']
 const inSlot: Cond = { placed: 'gpu', in: gpuSlot }
 export const cardSeated = all(inSlot, isSet(gpuSeated))
+
+export function gpuFanPaths(powered: Cond, count: number) {
+  return Object.fromEntries(Array.from({ length: count }, (_, i) => ['gpu:PIVOT_gpu.fan' + (i + 1) + '.rotor', powered]))
+}
 const gpuPowerReady = all(psuInserted, cardSeated)
 const staged = all(inSlot, not(isSet(gpuSeated)))
 const loose = all(...pciRows.map(row => isTurn(pciScrew(row), 0)))
@@ -114,9 +118,13 @@ export const tightenPciScrews = pciRows.flatMap(row => turns(pciScrew(row), 1, 2
 export const seatGpu = [put('gpu', gpuSlot), doAction('gpu.push')]
 export const connectGpuPower = [put('pcieGpu', 'gpu.pcie8')]
 
+export function coverScrewInstructions(coolerSlots: number) {
+  return `本卡挡板占两个槽口，散热器厚 ${coolerSlots} 槽。比对 PCIEX16_1 对应的挡片，确认相邻区域、线束和电源罩留有空间。用 PH2 拧下对应两片挡片的螺丝，留好备用。`
+}
+
 export const gpuSteps: StepDef[] = [
   { id: 's.pciScrews', shot: pciHeadsShot, title: '拧下 PCIEX16_1 对应的两片挡片螺丝', framing: 'case', after: ['s.atx24Mb'], turn: -1,
-    body: '本卡挡板占两个槽口，散热器厚 2.5 槽。比对 PCIEX16_1 对应的挡片，确认相邻区域、线束和电源罩留有空间。用 PH2 拧下对应两片挡片的螺丝，留好备用。',
+    body: coverScrewInstructions(2.5),
     certainty: 'hint', variantNote: '本机演练对应从机顶数第 2、3 片。螺纹按 #6-32 估算，两圈为演示行程。完全拧下时，动画把螺丝抬高停在原孔上方，方便稍后装回。',
     done: all(...pciRows.map(row => any(isTurn(pciScrew(row), 0), not({ occupied: coverSlot(row) })))),
     solution: loosenPciScrews, sources: coverRefs },
@@ -130,7 +138,7 @@ export const gpuSteps: StepDef[] = [
     done: all(cardSeated, isSet(pcieLatch.closed)), solution: seatGpu,
     guidedSolution: [{ when: all(cardSeated, isSet(pcieLatch.open)), action: doAction('gpu.reseat') },
       { when: all(not(cardSeated), isSet(pcieLatch.closed)), action: doAction('pcieLatch.open') }],
-    sources: [...gpuRefs, { id: 'asus.dualSpec', note: 'DUAL RTX 5060 Ti 的外形尺寸与 2.5 槽厚度' }] },
+    sources: [...gpuRefs, { id: 'gpu.spec', note: '本卡的外形尺寸与散热器厚度' }] },
   { id: 's.gpuScrews', shot: pciHeadsShot, title: '用原来的两颗螺丝锁住显卡挡板', framing: 'case', after: ['s.gpuSeat'], turn: 1,
     body: '托住显卡，让挡板的两个折耳贴合机尾螺丝孔。用原来的两颗螺丝分别穿过折耳，顺时针拧紧。',
     variantNote: '拆卡前关机，电源拨 O，拔下市电和卡上的显示线。按下卡顶供电插头弹扣，握壳拔出。托住卡身，卸下两个固定螺丝，压开槽尾卡扣，垂直主板提起显卡。',

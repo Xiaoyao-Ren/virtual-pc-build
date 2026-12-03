@@ -135,7 +135,7 @@ def export_glb(out, keep: set[str] = frozenset()):
     bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_extras=True)
 
 
-def render_preview(preview, view_direction=(1, -1.5, 1)):
+def render_preview(preview, view_direction=(1, -1.5, 1), *, size=(800, 600), transparent=False):
     scene = bpy.context.scene
     scene.render.engine = 'BLENDER_WORKBENCH'
     scene.display.shading.light = 'STUDIO'
@@ -146,8 +146,8 @@ def render_preview(preview, view_direction=(1, -1.5, 1)):
     scene.world.color = (0.30, 0.34, 0.38)
     scene.display.shading.color_type = 'MATERIAL'
     scene.display.shading.show_cavity = True
-    scene.render.resolution_x = 800
-    scene.render.resolution_y = 600
+    scene.render.resolution_x, scene.render.resolution_y = size
+    scene.render.film_transparent = transparent
     scene.render.resolution_percentage = 100
 
     # Project the evaluated mesh bounds into camera space, including hinged parts.
@@ -169,7 +169,7 @@ def render_preview(preview, view_direction=(1, -1.5, 1)):
 
     camera = bpy.data.cameras.new('Preview')
     camera.type = 'ORTHO'
-    camera.ortho_scale = 1.12 * max(extent.x, extent.y * 800 / 600, mm(0.1))
+    camera.ortho_scale = 1.12 * max(extent.x, extent.y * size[0] / size[1], mm(0.1))
     distance = extent.z + camera.ortho_scale
     camera.clip_start = distance * 0.001
     camera.clip_end = distance * 2
@@ -178,6 +178,8 @@ def render_preview(preview, view_direction=(1, -1.5, 1)):
     camera_obj.location = center + direction * distance
     camera_obj.rotation_euler = rotation.to_euler()
     scene.camera = camera_obj
-    scene.render.image_settings.file_format = 'PNG'
+    scene.render.image_settings.file_format = 'WEBP' if str(preview).endswith('.webp') else 'PNG'
+    if transparent:
+        scene.render.image_settings.color_mode = 'RGBA'
     scene.render.filepath = preview
     bpy.ops.render.render(write_still=True)

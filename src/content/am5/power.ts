@@ -1,4 +1,4 @@
-import type { ActionDef, BuildState, Cond, Content, PartDef, Placement, PivotPoses, SlotDef, StepDef } from '../../engine/types'
+import type { ActionDef, Cond, Content, PartDef, PivotPoses, SlotDef, StepDef } from '../../engine/types'
 import { rearCableShot } from './shots'
 import { boardInCase } from './case-access'
 import { holds } from './holds'
@@ -19,28 +19,6 @@ const breaks = [
 ]
 export const bootChain: Cond = { all: breaks.map(row => row.ready) }
 
-export function acPlugAt(build: BuildState): 'outlet' | 'psu.ac' {
-  return build.flags['power.ac'] ? 'psu.ac' : 'outlet'
-}
-
-export function hdmiPlugAt(build: BuildState): 'monitor' | 'gpu.hdmi' | 'mb.hdmi' {
-  if (build.flags['display.gpu']) return 'gpu.hdmi'
-  return build.flags['display.board'] ? 'mb.hdmi' : 'monitor'
-}
-
-// External plugs have no placement kinds. Only their five cable-head commands can move them.
-export function modelPlacement(build: BuildState, part: string): Placement | undefined {
-  if (part === 'acPlug') {
-    const slot = acPlugAt(build)
-    return slot === 'outlet' ? undefined : { slot, rotation: 0 }
-  }
-  if (part === 'hdmiPlug') {
-    const slot = hdmiPlugAt(build)
-    return slot === 'monitor' ? undefined : { slot, rotation: 0 }
-  }
-  return build.placements[part]
-}
-
 const always: Cond = { all: [] }
 const desk: Cond = { placed: 'psu', in: 'bench.psuDesk' }
 const route = (name: string, when: Cond = always) => ({ part: 'bench', node: 'ROUTE_' + name, when })
@@ -53,7 +31,7 @@ export const powerParts: PartDef[] = [
       route: [route('ac.wall'), route('ac.deskSide', desk), route('ac.deskFace', desk)], routeRest: [.035, 0, .056] } },
   { id: 'hdmiPlug', kind: 'hdmi', name: 'HDMI 线', model: 'hdmi_plug', slotKinds: [], grips: ['HANDLE_plug.body'], autoAlign: true,
     tether: { host: 'monitor', node: 'CABLE_monitor.hdmi', lengthMm: 3000, diameterMm: 6, departureMm: 34,
-      route: [route('hdmi.boot'), route('hdmi.deskEdge'), route('hdmi.rear')], routeRest: [.028, 0, .065] } },
+      route: [route('hdmi.boot'), route('hdmi.outerRight'), route('hdmi.outerLeft'), route('hdmi.outerRear'), route('hdmi.rear')], routeRest: [.027, 0, -.023] } },
 ]
 export const powerSlots: SlotDef[] = [
   { id: 'psu.ac', host: 'psu', kind: 'iecInlet', matingFace: [.014, .025], cableApproach: [0, .055, 0] },
@@ -65,8 +43,8 @@ export const rockerPose: PivotPoses = { part: 'psu', node: 'PIVOT_psu.rocker', r
   { when: always, pose: {} },
 ] }
 
-const supplyRefs = [{ id: 'corsair.rmx' }, { id: 'corsair.rocker' }, { id: 'fractal.powerSwitch', note: '主板灯不亮一栏，第 2 项检查翘板' }]
-const displayRefs = [{ id: 'asus.dualSpec', note: '显卡视频输出接口' }, { id: 'asus.dualIo' }, { id: 'intel.build', note: '步骤 5，箱外测试时连接显示器' }]
+const supplyRefs = [{ id: 'corsair.rmx' }, { id: 'psu.rockerPhoto' }, { id: 'fractal.powerSwitch', note: '主板灯不亮一栏，第 2 项检查翘板' }]
+const displayRefs = [{ id: 'gpu.spec', note: '显卡视频输出接口' }, { id: 'gpu.ioPhoto' }, { id: 'intel.build', note: '步骤 5，箱外测试时连接显示器' }]
 const off = { 'power.on': false, 'power.attempt': false }
 
 export const powerActions: ActionDef[] = [
@@ -100,7 +78,7 @@ export const firstBootSteps: StepDef[] = [
   { id: 's.hdmi', shot: rearCableShot('hdmiPlug', 'gpu.hdmi', .35, .50), after: ['s.glassOn'], title: '本次用独显首启，把 HDMI 接到显卡挡板', framing: 'power',
     body: '本演练按 3281 固件默认优先独显，固件设置可以改变。把显示器的 HDMI 线接到显卡挡板上的 HDMI 口，核对显示器输入源和主显示设置。',
     solution: [{ type: 'do', action: 'display.toGpu' }], done: isSet('display.gpu'), certainty: 'hint',
-    sources: [{ id: 'asus.dualSpec' }, { id: 'asus.bios3281' }, { id: 'asus.biosList' }, { id: 'asus.multiDisplay' }] },
+    sources: [{ id: 'gpu.spec' }, { id: 'asus.bios3281' }, { id: 'asus.biosList' }, { id: 'asus.multiDisplay' }] },
   { id: 's.acIn', shot: rearCableShot('acPlug', 'psu.ac', .42, .65), after: ['s.hdmi'], title: '先确认电源开关在 O，再插上电源线', framing: 'power',
     body: '翘板在 I 时，请先拨回 O，再插牢机尾电源线，随后拨 I。本演练里，电源线的另一端已经接在墙上插座。',
     guidedSolution: [{ when: { all: [isSet('power.switch'), { not: isSet('power.ac') }] },
@@ -121,6 +99,10 @@ export const firstBootSteps: StepDef[] = [
 
 export const power: NonNullable<Content['power']> = {
   bootChain, breaks, completeBefore: 's.acIn',
+  cableSlots: {
+    acPlug: [{ flag: 'power.ac', slot: 'psu.ac' }],
+    hdmiPlug: [{ flag: 'display.gpu', slot: 'gpu.hdmi' }, { flag: 'display.board', slot: 'mb.hdmi' }],
+  },
   lockout: { when: isSet('power.ac'), reason: '先拔下电源线，再装拆机箱里的零件。',
     certainty: 'confirmed', sources: [{ id: 'asus.precautions', note: '1-1 页' }] },
   allowedActions: powerActions.map(action => action.id),

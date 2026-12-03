@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises'
+import { KHRMeshQuantization } from '@gltf-transform/extensions'
 import { NodeIO, Primitive } from '@gltf-transform/core'
 import type { ModelStats } from './budgets'
 
 export async function glbStats(path: string): Promise<ModelStats> {
   const bytes = await readFile(path)
-  const document = await new NodeIO().readBinary(bytes)
+  const document = await new NodeIO().registerExtensions([KHRMeshQuantization]).readBinary(bytes)
   const stats = { draws: 0, triangles: 0, bytes: bytes.byteLength }
   for (const mesh of document.getRoot().listMeshes()) {
     for (const primitive of mesh.listPrimitives()) {

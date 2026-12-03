@@ -1,15 +1,17 @@
 import { activeMistakes } from '../engine/mistakes'
 import { evaluatePost } from '../engine/post'
 import { demoState } from '../engine/presets'
-import { serializeState } from '../engine/serialize'
+import { serializeProgress } from '../engine/serialize'
 import type { Content, MistakeDef, PostRuleDef } from '../engine/types'
 
 type Rule = MistakeDef | PostRuleDef
 
-function inspectDemo(content: Content, rule: Rule) {
+function inspectDemo(content: Content, rule: Rule, config?: string) {
   try {
     const state = demoState(content, rule.demo)
-    const href = `?state=${serializeState(state)}`
+    const params = new URLSearchParams({ state: serializeProgress(content, state, config) })
+    if (config) params.set('config', config)
+    const href = '?' + params
     if ('severity' in rule) {
       const post = evaluatePost(content, state)
       const triggered = [post.fatal, ...post.warnings, ...post.checks ?? []].some(item => item?.id === rule.id)
@@ -23,7 +25,7 @@ function inspectDemo(content: Content, rule: Rule) {
 
 const cellStyle = { padding: '.65rem', borderBottom: '1px solid #cbd7d4' }
 
-export function DebugPage({ content }: { content: Content }) {
+export function DebugPage({ content, config }: { content: Content; config?: string }) {
   const sources = new Map(content.sources.map(source => [source.id, source]))
   return <main style={{ padding: '1rem', overflowX: 'auto' }}>
     <h1>规则调试页</h1>
@@ -34,7 +36,7 @@ export function DebugPage({ content }: { content: Content }) {
       </tr></thead>
       <tbody>{[...content.mistakes, ...content.postRules].map(rule => {
         const post = 'severity' in rule
-        const result = inspectDemo(content, rule)
+        const result = inspectDemo(content, rule, config)
         return <tr key={`${post ? 'post' : 'mistake'}:${rule.id}`} style={{ verticalAlign: 'top' }}>
           <th scope="row" style={cellStyle}><code>{rule.id}</code></th>
           <td style={cellStyle}>{post ? <><strong>{result.post?.warnings.find(row => row.id === rule.id)?.message ?? rule.message}</strong><div>{rule.explanation}</div></> : rule.hint}</td>

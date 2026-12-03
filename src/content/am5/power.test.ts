@@ -8,7 +8,7 @@ import type { Action, BuildState } from '../../engine/types'
 import { doAction, put, removeCooler } from './cooler'
 import { loosenPciScrews } from './gpu'
 import { am5Content as c } from './index'
-import { acPlugAt, hdmiPlugAt } from './power'
+import { modelPlacement } from '../../engine/poses'
 
 const complete = stateForStep(c, 's.glassOn')
 const remove = (part: string): Action => ({ type: 'remove', part })
@@ -139,29 +139,29 @@ it('permits exactly five cable-head commands and three physical buttons on AC', 
 it('replays a failed press, retries with the AC head, then hot-swaps and unplugs the running display', () => {
   let build = run(complete, press)
   expect(evaluatePost(c, build)).toMatchObject({ outcome: 'no-power', fatal: { id: 'post.noAc' } })
-  expect(acPlugAt(build)).toBe('outlet')
-  expect(hdmiPlugAt(build)).toBe('monitor')
+  expect(modelPlacement(c, build, 'acPlug')).toBeUndefined()
+  expect(modelPlacement(c, build, 'hdmiPlug')).toBeUndefined()
   build = run(build, cableHeadAction(c, 'acPlug', 'psu.ac')!)
-  expect(acPlugAt(build)).toBe('psu.ac')
+  expect(modelPlacement(c, build, 'acPlug')?.slot).toBe('psu.ac')
   expect(build.flags['power.attempt']).toBe(false)
   build = run(build, doAction('power.switchOn'), press)
   for (const [target, position, screen] of [
     ['gpu.hdmi', 'gpu.hdmi', 'bios'], ['mb.hdmi', 'mb.hdmi', 'no-signal'],
-    [null, 'monitor', 'no-signal'], ['gpu.hdmi', 'gpu.hdmi', 'bios'], [null, 'monitor', 'no-signal'],
+    [null, undefined, 'no-signal'], ['gpu.hdmi', 'gpu.hdmi', 'bios'], [null, undefined, 'no-signal'],
   ] as const) {
     build = run(build, cableHeadAction(c, 'hdmiPlug', target)!)
-    expect(hdmiPlugAt(build)).toBe(position)
+    expect(modelPlacement(c, build, 'hdmiPlug')?.slot).toBe(position)
     expect(build.flags).toMatchObject({ 'power.on': true, 'power.attempt': true })
     expect(evaluatePost(c, build).screen).toBe(screen)
   }
   build = run(build, cableHeadAction(c, 'acPlug', null)!)
-  expect(acPlugAt(build)).toBe('outlet')
+  expect(modelPlacement(c, build, 'acPlug')).toBeUndefined()
   expect(build.flags['power.on']).toBe(false)
   expect(build.placements).toEqual(complete.placements)
 })
 
 it.each([
-  [true, false, 'gpu.hdmi'], [false, true, 'mb.hdmi'], [false, false, 'monitor'],
+  [true, false, 'gpu.hdmi'], [false, true, 'mb.hdmi'], [false, false, undefined],
 ] as const)('derives both cable heads from a powered 5a v4 link (gpu %s, board %s)', (gpu, board, at) => {
   // Construct the old wire format independently of the current encoder and power actions.
   const placements = { ...complete.placements }
@@ -172,8 +172,8 @@ it.each([
   const link = btoa(JSON.stringify({ v: 4, placements, flags }))
     .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
   const build = deserializeState(c, link)!
-  expect(acPlugAt(build)).toBe('psu.ac')
-  expect(hdmiPlugAt(build)).toBe(at)
+  expect(modelPlacement(c, build, 'acPlug')?.slot).toBe('psu.ac')
+  expect(modelPlacement(c, build, 'hdmiPlug')?.slot).toBe(at)
   expect(build.placements).toEqual(placements)
 })
 

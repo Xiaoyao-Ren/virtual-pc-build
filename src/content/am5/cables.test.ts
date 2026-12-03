@@ -107,7 +107,8 @@ it.each(sockets)('preconnects %s, routes on insertion, connects the CPU end and 
   const activeNodes = (state: BuildState) => route.filter(p => evalCond(p.when, state)).map(p => [p.part, p.node])
   expect(activeNodes(preconnected)).toEqual([])
   const installed = run(preconnected, insert, stageBoard, push, seat, cpuEnd)
-  expect(activeNodes(installed)).toEqual([['case', 'ROUTE_case.shroud'], ['case', 'ROUTE_case.epsTop']])
+  expect(activeNodes(installed)).toEqual(['relief', 'drop', 'lip', 'pass', 'rear', 'rail', 'top']
+    .map(clip => ['case', 'ROUTE_case.psu.eps.' + clip]))
   for (const id of ['s.epsPsu', 's.epsCpu']) expect(isStepDone(c.steps.find(s => s.id === id)!, installed)).toBe(true)
   expect(deserializeState(c, serializeState(installed))).toEqual(installed)
   const staged = run(installed, unplug('epsCpu'), act('case.board.lift'), act('case.board.pull'),
@@ -258,7 +259,8 @@ it('preconnects both ATX heads, routes only the board end on insertion, and unpl
   expect(active(desk)).toEqual([])
   expect(active(staged)).toEqual([])
   const installed = run(staged, insert, stageBoard, push, seat, boardEnd)
-  expect(active(installed)).toEqual(['ROUTE_case.shroud', 'ROUTE_case.grommetUpper'])
+  expect(active(installed)).toEqual([...['relief', 'drop', 'lip', 'pass', 'turn', 'rail'].map(clip => 'ROUTE_case.psu.atx.' + clip),
+    'ROUTE_case.grommetUpper'])
   expect(deserializeState(c, serializeState(installed))).toEqual(installed)
   const again = run(installed, unplug('atx24Mb'), act('case.board.lift'), act('case.board.pull'),
     put('motherboard', 'desk.board'), withdraw, put('psu', 'bench.psuDesk'), unplug('atx10'), unplug('atx24Psu'))
@@ -582,7 +584,7 @@ it.each(sockets)('makes the PCIe PSU head in %s accessible on the desk and at st
     expect(active(state)).toEqual([])
     expect(run(state, unplug('pciePsu'), put('pciePsu', slot))).toEqual(state)
   }
-  expect(active(installed)).toEqual(['ROUTE_case.shroudGpu'])
+  expect(active(installed)).toEqual(['ROUTE_case.psu.pcie.relief', 'ROUTE_case.psu.pcie.drop', 'ROUTE_case.shroudGpu', 'ROUTE_case.nativeGpuExit'])
   expect(applyAction(c, installed, unplug('pciePsu'))).toEqual({ ok: false, state: installed, reason: withdrawFirst })
   expect(run(installed, withdraw, unplug('pciePsu')).placements.pciePsu).toBeUndefined()
 })

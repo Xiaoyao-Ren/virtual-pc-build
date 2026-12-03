@@ -130,7 +130,7 @@ for (const id of rearFanScrewIds) {
 
 const fitFan: Action = { type: 'place', part: rear, slot: rearSlot, rotation: 0 }
 const fitScrews: Action = { type: 'place', part: screws, slot: screwSlot, rotation: 0 }
-function headerSolutions(part: string, preferred: string): Pick<StepDef, 'solution' | 'guidedSolution'> {
+export function headerSolutions(part: string, preferred: string): Pick<StepDef, 'solution' | 'guidedSolution'> {
   const headers = [preferred, ...chaHeaders.filter(slot => slot !== preferred)]
   const plugAt = (slot: string): Action => ({ type: 'place', part, slot, rotation: 0 })
   return {

@@ -1,5 +1,5 @@
 import type { BuildState, Content } from '../engine/types'
-import { modelPlacement } from '../content/am5/power'
+import { modelPlacement } from '../engine/poses'
 import { modelUrl } from './model-url'
 import type { stepGuidance } from './step-guidance'
 
@@ -11,7 +11,7 @@ export function guideModelUrls(content: Content, build: BuildState, guide: Retur
     const part = content.parts.find(p => p.id === id)
     if (!part) return
     parts.add(id)
-    const seat = modelPlacement(build, id)
+    const seat = modelPlacement(content, build, id)
     if (seat) add(host(seat.slot))
     if (part.benchAnchor) add('bench')
     add(part.tether?.host)

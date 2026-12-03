@@ -54,6 +54,7 @@ export interface PartDef {
     node: string
     lengthMm: number
     diameterMm?: number
+    terminalMm?: number // Straight flexible section leaving the free plug’s wire entry along its local +Y.
     departureMm?: number // Straight approach out of the fixed boot along its local +Y.
     route?: { part: PartId; node: string; when: Cond }[]
     routeRest?: Vec3 // Default offset in the final route node's axes.
@@ -86,7 +87,7 @@ export interface SlotDef {
   removeBlockedReason?: string
   wrongPartReason?: string
   setOnPlace?: Record<FlagId, boolean>
-  acceptsPart?: PartId
+  acceptsPart?: PartId | PartId[]
   matingFace?: [number, number] // Pickable aperture width and height in socket-local X/Z, metres.
   dropZone?: { parts: PartId[] } | 'desk'
   snapOffsets?: Vec3[]
@@ -272,6 +273,16 @@ export interface HoldDef {
   releaseAction: ActionId
 }
 
+export interface BiosDef {
+  board: string
+  cpu: string
+  integratedGraphics: boolean
+  memory: { moduleGB: number; speedMTs: number; slots: { label: string; detected: Cond }[] }
+  storage: { label: string; model: string; detected: Cond; ports?: { label: string; detected: Cond }[] }[]
+  fanHeaders: { label: string; slot: SlotId }[]
+  sources?: { training: SourceRef[]; firmware: SourceRef[] }
+}
+
 export interface Content {
   parts: PartDef[]
   slots: SlotDef[]
@@ -279,7 +290,9 @@ export interface Content {
   steps: StepDef[]
   mistakes: MistakeDef[]
   postRules: PostRuleDef[]
-  postDisplay?: { connected: Cond; signal: Cond; fanError: Cond; noSignalHint?: DisplayHint }
+  postDisplay?: { connected: Cond; signal: Cond; integratedSignal?: Cond; fanError: Cond; noSignalHint?: DisplayHint }
+  bios?: BiosDef
+  postEffects?: { fans: Record<string, Cond>; casePowerLight: Cond }
   poses: PivotPoses[]
   gestures: GestureStage[]
   holds: HoldDef[]
@@ -287,7 +300,15 @@ export interface Content {
   oneHot: FlagId[][]
   initialPlacements?: Record<PartId, Placement>
   initialFlags: Record<FlagId, boolean>
-  power?: { completeBefore?: StepId; bootChain: Cond; breaks?: { ready: Cond; message: string }[]; lockout: Blocker; allowedActions: ActionId[] }
+  power?: {
+    completeBefore?: StepId
+    bootChain: Cond
+    breaks?: { ready: Cond; message: string }[]
+    lockout: Blocker
+    allowedActions: ActionId[]
+    /** For each external cable, the first set flag identifies its physical port. */
+    cableSlots?: Record<PartId, { flag: FlagId; slot: SlotId }[]>
+  }
   sources: SourceDef[]
 }
 

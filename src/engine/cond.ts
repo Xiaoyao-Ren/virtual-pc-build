@@ -1,4 +1,9 @@
-import type { BuildState, Cond, Content, FlagId, PartId, SlotId } from './types'
+import type { BuildState, Cond, Content, FlagId, PartId, SlotDef, SlotId } from './types'
+
+export function acceptsPart(slot: SlotDef, part: PartId): boolean {
+  const allowed = slot.acceptsPart
+  return !allowed || (Array.isArray(allowed) ? allowed.includes(part) : allowed === part)
+}
 
 export function evalCond(c: Cond, s: BuildState): boolean {
   if ('placed' in c) {

@@ -4,7 +4,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 from am5_package import heat_spreader, package_substrate
 from common import empty, export_glb, material, parse_args, render_preview, reset_scene
-from profiles import label, patches, rect, rounded, slab
+from profiles import label, patches, rect
+from cpu_paste import add_paste, hide_paste_in_preview
 
 
 out, preview = parse_args()
@@ -46,24 +47,11 @@ for row in range(43):
 patches('LGA contact lands', lands, gold, root)
 label('Manufacturer etch', 'AMD', 2.9, (-10, 5.3, 4.3252), ink, root)
 label('Processor etch', 'RYZEN', 5.5, (-10, 0.1, 4.3252), ink, root)
-label('Package etch', 'SOCKET AM5', 1.65, (-10, -4.1, 4.3252), ink, root)
+label('Package etch', globals().get('processor_sku', 'SOCKET AM5'), 1.65, (-10, -4.1, 4.3252), ink, root)
 label('Land count etch', 'LGA 1718', 1.25, (-10, -6.2, 4.3252), ink, root)
 
-paste = material('Grey thermal compound', (.39, .40, .405), roughness=.90)
-for i, name in enumerate(['stroke1', 'stroke2', 'used']):
-    pivot = empty('PIVOT_cpu.paste.' + name, parent=root)
-    pivot['defaultVisible'] = False
-    if name == 'used':
-        outline = [(-13, -10), (-9, -13), (-3, -12), (2, -13), (11, -11), (13, -5), (12, 0),
-                   (13, 8), (9, 12), (4, 11), (-2, 13), (-11, 12), (-13, 6), (-12, -1)]
-    else:
-        sign = 1 if i == 0 else -1
-        outline = [(x, sign * y) for x, y in [(-8.6, -8.1), (-8, -8.7), (-6.8, -8.1),
-                   (7.8, 6.7), (8.7, 8.1), (8, 8.6), (6.8, 8.2), (-8, -6.8)]]
-    slab('Paste ' + name, rounded(outline, .65), 4.34 + i * .02, .16 if i < 2 else .045, paste, pivot, .03)
+add_paste(root, 4.325)
 
 export_glb(out, keep={'IHS flange', 'Integrated heat spreader'})
-for obj in root.children_recursive:
-    if obj.parent and obj.parent.name.startswith('PIVOT_cpu.paste.'):
-        obj.hide_render = True
+hide_paste_in_preview(root)
 render_preview(preview, (0.35, -1, 1.55))

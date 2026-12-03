@@ -10,6 +10,7 @@ import {
 } from 'three'
 import { createAppStore } from '../app/store'
 import { am5Content } from '../content/am5'
+import { buildContent, defaultSelection } from '../content/builds'
 import { GestureController } from './GestureController'
 import { tether } from '../engine/__fixtures__/tether'
 import { stateForStep } from '../engine/presets'
@@ -197,13 +198,14 @@ it('drags the hanging plug, limits its real cable end and snaps only to reachabl
   }
 })
 
-async function powerBench(framing: FramingKind = 'power', hdmiTarget?: HdmiTarget) {
+async function powerBench(framing: FramingKind = 'power', hdmiTarget?: HdmiTarget, source = am5Content) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  const physical = am5Content.parts.filter(p => ['acPlug', 'hdmiPlug'].includes(p.id))
+  const physical = source.parts.filter(p => ['acPlug', 'hdmiPlug'].includes(p.id))
   expect(physical).toHaveLength(2)
   const host = { id: 'rig', name: '机尾', model: 'rig', kind: 'bench', fixed: true, slotKinds: [] }
   const fixture = node('rig', 0, 0)
-  for (const [id, x, y] of [['psu.ac', -.05, .03], ['gpu.hdmi', .05, .03], ['mb.hdmi', .05, -.03]] as const) {
+  for (const [id, x, y] of [['psu.ac', -.05, .03], ['gpu.hdmi', .05, .03], ['mb.hdmi', .05, -.03], ['gpu.hdmi2', .10, .03]] as const) {
+    if (!source.slots.some(slot => slot.id === id)) continue
     const socket = node('SLOT_' + id, x, y)
     socket.rotation.x = Math.PI / 2
     fixture.add(socket)
@@ -234,11 +236,11 @@ async function powerBench(framing: FramingKind = 'power', hdmiTarget?: HdmiTarge
     return { ...p, tether: { ...p.tether!, host: 'rig', route: [], tipBelowOriginMm: 75*i } }
   })
   models.set('rig.glb', { scene: fixture })
-  const content = { ...am5Content, parts: [host, ...parts], gestures: [], poses: [], holds: [],
-    slots: am5Content.slots.filter(s => s.matingFace).map(s => ({ ...s, host: 'rig' })),
-    actions: [...am5Content.actions.filter(a => am5Content.power!.allowedActions.includes(a.id)).map(a => ({ ...a, host: 'rig' })),
+  const content = { ...source, parts: [host, ...parts], gestures: [], poses: [], holds: [],
+    slots: source.slots.filter(s => s.matingFace).map(s => ({ ...s, host: 'rig' })),
+    actions: [...source.actions.filter(a => source.power!.allowedActions.includes(a.id)).map(a => ({ ...a, host: 'rig' })),
       { id: 'other', host: 'rig', handle: 'HANDLE_other', label: '其他', sources: [], set: {} }] }
-  const state = stateForStep(am5Content, 's.hdmi')
+  const state = stateForStep(source, 's.hdmi')
   const app = createAppStore(content, { state }, false)
   const drag = app.getState().drag, hint = { current: document.createElement('output') }
   const canvas = document.createElement('canvas')
@@ -335,6 +337,33 @@ it('inspects bare sockets in the power phase', async () => {
     expect(bench.frameRequest).not.toHaveBeenCalled()
     expect(bench.onAction).not.toHaveBeenCalled()
   } finally { await bench.dispose() }
+})
+
+it('inspects and connects the second Radeon HDMI port, then moves the seated head to the first', async () => {
+  const source = buildContent({ ...defaultSelection, gpu: 'pulse9060xt' })
+  const bench = await powerBench('powerRear', 'gpu.hdmi2', source)
+  const ui = render(<PostPanel store={bench.app} />)
+  try {
+    fireEvent.click(ui.getByText('辅助操作', { selector: 'summary' }))
+    const primary = ui.getByRole('button', { name: 'HDMI 接显卡' })
+    const secondary = ui.getByRole('button', { name: 'HDMI 接显卡第二个 HDMI 口' })
+    await bench.pointer('pointerdown', 300, 170)
+    await bench.pointer('pointerup', 300, 170)
+    expect(bench.sceneSelection).toHaveBeenLastCalledWith('powerRear', 'gpu.hdmi2')
+    await bench.carry('hdmiPlug', 100, 125, 300, 170)
+    expect(bench.frameRequest).toHaveBeenLastCalledWith('powerRear', 'gpu.hdmi2')
+    expect(bench.onAction).toHaveBeenLastCalledWith({ type: 'do', action: 'display.toGpu2' })
+    const second = bench.world.getObjectByName('SLOT_gpu.hdmi2')!
+    expect(second.getObjectByName('hdmiPlug')).toBeDefined()
+    expect(secondary.getAttribute('aria-disabled')).toBe('true')
+    expect(primary.getAttribute('aria-disabled')).toBe('false')
+    await bench.carry('hdmiPlug', 300, 170, 250, 170)
+    expect(bench.onAction).toHaveBeenLastCalledWith({ type: 'do', action: 'display.toGpu' })
+    expect(second.getObjectByName('hdmiPlug')).toBeUndefined()
+    expect(bench.world.getObjectByName('SLOT_gpu.hdmi')!.getObjectByName('hdmiPlug')).toBeDefined()
+    expect(primary.getAttribute('aria-disabled')).toBe('true')
+    expect(secondary.getAttribute('aria-disabled')).toBe('false')
+  } finally { ui.unmount(); await bench.dispose() }
 })
 
 it.each(['gpu.hdmi', 'mb.hdmi'] as const)('keeps the selected %s destination on HDMI pickup', async focus => {

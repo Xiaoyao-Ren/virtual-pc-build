@@ -3,10 +3,13 @@ import { completeState, stateForStep } from '../engine/presets'
 import { deserializeState } from '../engine/serialize'
 import type { BuildState, Content } from '../engine/types'
 import type { readUrlParams } from './url'
+import { encodeConfig } from './config-route'
+import { defaultSelection } from '../content/catalog'
 
 export function resolveStartState(c: Content, p: ReturnType<typeof readUrlParams>): { state: BuildState; notice?: string; repair?: string } {
   if (p.state !== undefined) {
-    const state = deserializeState(c, p.state)
+    const original = !p.config || p.config === encodeConfig(defaultSelection)
+    const state = deserializeState(c, p.state, p.config, original)
     if (state) return { state, ...(p.repair && { repair: p.repair }) }
   } else if (p.step !== undefined) {
     try {

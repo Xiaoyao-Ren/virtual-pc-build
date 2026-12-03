@@ -7,18 +7,24 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import case_dimensions as d
+xl = globals().get('north_xl', False)
+if xl:
+    import north_xl_dimensions as d
+else:
+    import case_dimensions as d
 from am5_dimensions import PWM_RUNNERS_X
 from pci_cover import cover
+from front_harness import front_harness
+from psu_harness import psu_harness
 from common import box, cylinder, empty, export_glb, material, mm, parse_args, render_preview, reset_scene
 from profiles import circle, rect, rounded, slab
 
 out, preview = parse_args()
 reset_scene()
-root = empty('PART_ROOT')
+root = empty('PIVOT_case.storageStand', parent=empty('PART_ROOT'))
 chassis = empty('Chassis', parent=root)
-coat = material('Graphite powder coat', (.066, .074, .082), .65, .42)
-outer = material('Charcoal panels', (.037, .043, .049), .58, .38)
+coat = material('Chalk white' if xl else 'Graphite powder coat', (.76, .77, .75) if xl else (.066, .074, .082), .65, .42)
+outer = material('Satin white panels' if xl else 'Charcoal panels', (.82, .83, .80) if xl else (.037, .043, .049), .58, .38)
 edge = material('Folded steel', (.125, .143, .153), .72, .35)
 rubber = material('Grommet rubber', (.024, .028, .031), .05, .78)
 rotor = material('Fan impeller', (.085, .097, .106), .18, .44)
@@ -38,6 +44,10 @@ def horiz_rect(depth, row, width, length):
 
 
 def frames():
+    front_harness(root, d)
+    psu_harness(root)
+    from fan_routes import add_fan_routes
+    add_fan_routes(root, d, xl)
     pivot_pos = d.case_point(d.CARRIER_DEPTH, d.BOARD_TOP+d.BOARD_H/2, d.BOARD_SEAT+d.IO_CENTER)
     carrier = empty('PIVOT_case.boardCarrier', pivot_pos, parent=root)
     empty('SLOT_case.tray', (d.BOARD_REAR+d.BOARD_W/2-d.CARRIER_DEPTH, 0, -d.IO_CENTER), parent=carrier)
@@ -56,7 +66,7 @@ def frames():
         pos = d.case_point(depth, row, height)
         guide = empty('ROUTE_case.frontFan' + suffix, pos, parent=root)
         guide['certainty'] = 'hint'
-        if suffix == 'Fork':
+        if suffix == 'Fork' and not xl:
             fan_chain(guide)
     for letter, (x, row) in (d.BOARD_DRILLS | d.EXTRA_HOLES).items():
         empty('SLOT_case.hole.'+letter, d.case_point(d.BOARD_REAR+x, d.BOARD_TOP+row, d.TRAY_TOP), parent=root)
@@ -64,7 +74,31 @@ def frames():
 
 
 def tray():
-    block('Right steel side', (d.BODY_DEPTH, d.BODY_HEIGHT, d.SKIN), d.BODY_DEPTH/2, d.BODY_HEIGHT/2, d.SKIN/2, outer)
+    stock = empty('PIVOT_case.stockSteel', parent=chassis)
+    block('Right steel side', (d.BODY_DEPTH, d.BODY_HEIGHT, d.SKIN), d.BODY_DEPTH/2, d.BODY_HEIGHT/2, d.SKIN/2, outer, stock)
+    empty('SLOT_case.steel', d.case_point(d.BODY_DEPTH/2, d.BODY_HEIGHT/2, 0), parent=root)
+    # Dedicated plate is on the cable side. Its disk points down toward the shroud.
+    empty('SLOT_case.sataCarrier25', d.case_point(140,d.SHROUD_ROW-83,8.6), (0,0,180), root)
+    # A is the forward location: rear clearance 281 mm in North, 315 mm in XL.
+    rear_a = 315 if xl else 281
+    empty('SLOT_case.sataCarrier35', d.case_point(rear_a+53,d.BODY_HEIGHT-6,105),(-90,0,0),root)
+    # Each two-ended lead meets at a hidden tie point. Opposite outlet axes
+    # give its two rendered halves a continuous tangent through that point.
+    for label, depth, row, height, yaw in [
+        ('Data', d.BOARD_REAR+240, d.BOARD_TOP+272, 5, 45), ('Power', 222, d.PSU_ROW, 18, 180),
+    ]:
+        for suffix, turn in [('', yaw), ('Drive', yaw+180)]:
+            end = empty('CABLE_case.sata'+label+suffix, d.case_point(depth, row, height), (0,90,turn), root)
+            end['cableFloorMm'] = 1.0
+    for tag,depth,row,h in [
+        ('DrivePass', d.SHROUD_WINDOWS[1][0]+25, d.SHROUD_ROW+4, 5),
+        ('BoardEdge', d.BOARD_REAR+278,d.BOARD_TOP+207,42),
+        ('DiskData25',197,d.SHROUD_ROW-7,5),('DiskPower25',181,d.SHROUD_ROW-1,11),
+        ('DiskData35',rear_a+36,d.BODY_HEIGHT-33,12),('DiskPower35',rear_a+58,d.BODY_HEIGHT-33,16),
+        ('SupplyBend',223,d.PSU_ROW-3,80),('DataBend',d.BOARD_REAR+257,d.BOARD_TOP+306,55),
+    ]:
+        empty('ROUTE_case.sata'+tag,d.case_point(depth,row,h), (0,0,180 if tag == 'DiskPower25' else 0), root)
+
     x, row, w, h = d.CPU_WINDOW
     holes = [rounded(horiz_rect(d.BOARD_REAR+x, d.BOARD_TOP+row, w, h), d.GROMMET_RIM),
              rounded(horiz_rect(*d.EPS_WINDOW), d.GROMMET_RIM)]
@@ -121,6 +155,8 @@ def rear_panel():
     empty('ROUTE_case.rearFanLower', d.case_point(31, 199, d.REAR_FAN_Y), parent=root)['certainty'] = 'hint'
     # The bottom headers can be reached over the long edge of the installed graphics card.
     empty('ROUTE_case.rearFanGpu', d.case_point(237, 285, 195), parent=root)['certainty'] = 'hint'
+    # The taller PULSE backplate needs the rear lead to cross the card closer to the top of the board.
+    empty('ROUTE_case.rearFanGpuHigh', d.case_point(237, 265, 203), parent=root)['certainty'] = 'hint'
     mount = cross_plane('Rear fan mount', d.SKIN, d.REAR_FAN_ROW, d.REAR_FAN_Y)
     radius = d.REAR_FAN/2 - d.FAN_RIM
     for r in range(d.REAR_GRILLE_PITCH, int(radius), d.REAR_GRILLE_PITCH):
@@ -149,11 +185,16 @@ def expansion_slots():
     slab('PCI screw rail', horiz_rect(6.975, mid, 11.55, span), ledge_z-d.SKIN, d.SKIN, edge, covers,
          holes=shelf_holes)
     for index, row in enumerate(rows, 1):
-        removable = index in (2, 3)
+        removable = index in (2, 3, 4)
         pose = d.case_point(d.PCI_FACE_DEPTH, row, d.PCI_CENTER_Y)
         if removable:
             empty('SLOT_case.pci'+str(index), pose, (90, 0, -90), root)
-        else:
+        if index == 4:
+            # Two-slot installations keep this sheet. Three-slot cards displace
+            # the copy with an independently grippable cover in this same datum.
+            frame = empty('PIVOT_case.cover4', pose, (90, 0, -90), root)
+            cover('Fourth PCI cover', edge, frame)
+        elif not removable:
             frame = empty('Fixed PCI cover '+str(index), pose, (90, 0, -90), covers)
             cover('Vented sheet', edge, frame)
         name = 'case.pciScrew'+str(index)
@@ -194,6 +235,12 @@ def psu_bay():
     for index, (x, length) in enumerate(d.SHROUD_WINDOWS):
         low = d.SHROUD_PASS_Y-d.SHROUD_PASS_WIDTH/2
         high = d.SHROUD_PASS_Y+d.SHROUD_PASS_WIDTH/2
+        if xl and index == 1:
+            # Carry the hub lead behind the board, around the tray return and
+            # out through the wide central opening near CHA_FAN2.
+            for tag, row, height in [('Behind', 8, 21), ('Bend', 8, 30), ('Exit', -5, 36)]:
+                empty('ROUTE_case.hub'+tag, d.case_point(x-31, d.SHROUD_ROW+row, height),
+                      parent=root)['certainty'] = 'hint'
         if index == 1:
             # The central passage also serves the cable-management space behind the tray.
             low = 4  # estimated rear lip, measured from the right side panel
@@ -201,6 +248,14 @@ def psu_bay():
             empty('ROUTE_case.shroud', d.case_point(x, d.SHROUD_ROW+7, (low+d.TRAY_TOP)/2), parent=root)
             # The hanging 6+2 points toward the card; its wire entry faces this opening.
             empty('ROUTE_case.shroudGpu', d.case_point(x, d.SHROUD_ROW+2, d.TRAY_TOP+5), (0, 0, 180), parent=root)
+            # Both chassis accept the narrower 5070 FE with a native cable.
+            empty('ROUTE_case.nativeGpuExit', d.case_point(x, d.SHROUD_ROW-8, d.TRAY_TOP+22),
+                  (0, 0, 180), parent=root)['certainty'] = 'hint'
+            # The two independent PCIe leads share an opening but use separate lanes.
+            for side, dx in [('A', -12), ('B', 12)]:
+                for suffix, row, height in [('Entry', 2, 5), ('Exit', -8, 22)]:
+                    empty('ROUTE_case.pcie'+side+suffix, d.case_point(x+dx, d.SHROUD_ROW+row, d.TRAY_TOP+height),
+                          (0, 0, 180), parent=root)
         if index == 2:
             # Front opening next to the board's bottom-right corner. At rest, the
             # wire end faces back toward the opening, as on the PCIe branch.
@@ -216,7 +271,8 @@ def psu_bay():
     wall = horiz_rect(d.SHROUD_END/2, (d.BODY_HEIGHT+d.SHROUD_ROW)/2, d.SHROUD_END, d.BODY_HEIGHT-d.SHROUD_ROW)
     cut = rounded(horiz_rect(*d.BAY_INSPECTION), d.LIP)
     slab('PSU bay side', wall, outer_y-d.SKIN, d.SKIN, outer, shroud, holes=[cut])
-    drive = cross_plane('Drive tray A', d.BAY_A, d.BODY_HEIGHT-d.SKIN-d.BAY_HEIGHT/2, d.PSU_Y)
+    stock_drive = empty('PIVOT_case.stockDriveTray', parent=chassis)
+    drive = empty('Drive tray A',d.case_point(d.BAY_A,d.BODY_HEIGHT-d.SKIN-d.BAY_HEIGHT/2,d.PSU_Y),(90,0,-90),stock_drive)
     # One folded tray sits on the case floor. Its rear edge is 281 mm from the rear sheet.
     box('Drive carrier bed', (d.DRIVE_TRAY_SKIN, d.BAY_WIDTH, d.BAY_DEPTH),
         ((d.BAY_HEIGHT-d.DRIVE_TRAY_SKIN)/2, 0, -d.BAY_DEPTH/2), mat=edge, parent=drive)
@@ -264,7 +320,7 @@ def fan_chain(fork):
 
 
 def front_fan(suffix, row):
-    fan = cross_plane('Front fan ' + suffix.lower(), d.BODY_DEPTH-d.FAN_THICK, row, d.FAN_Y)
+    fan = cross_plane('Front fan ' + suffix.lower(), (d.PCI_FACE_DEPTH + 413 if xl else d.BODY_DEPTH-d.FAN_THICK), row, d.FAN_Y)
     radius = d.FRONT_FAN/2-d.FAN_RIM
     holes = [circle(0, 0, radius, 56)]
     for x in (-1, 1):
@@ -360,6 +416,12 @@ def enclosure():
     top = empty('Top cover', d.case_point(0, 0, 0), (90, 0, 0), chassis)
     top_slots = [rounded(rect(x, y, d.TOP_VENT_WIDTH, d.TOP_VENT_LENGTH), d.SKIN)
                  for x in d.TOP_SLOT_DEPTHS for y in d.TOP_SLOT_RAILS]
+    if xl:
+        from north_xl_roof import roof
+        top_slots = roof(top, root, chassis, d, edge, rubber)
+    else:
+        from north_mesh_lid import standard_roof
+        top_slots = standard_roof(top, root, chassis, d, edge)
     slab('Top vent', rect(d.BODY_DEPTH/2, d.WIDTH/2, d.BODY_DEPTH, d.WIDTH), 0, d.SKIN,
          outer, top, holes=top_slots+top_io(top))
     bottom = empty('Bottom inlet', d.case_point(0, d.BODY_HEIGHT, 0), (90, 0, 0), chassis)
@@ -371,13 +433,21 @@ def enclosure():
         for h in (d.FOOT_EDGE+d.FOOT_WIDTH/2, d.WIDTH-d.FOOT_EDGE-d.FOOT_WIDTH/2):
             block('Case foot', (d.FOOT_DEPTH, d.HEIGHT-d.BODY_HEIGHT, d.FOOT_WIDTH), x,
                   (d.BODY_HEIGHT+d.HEIGHT)/2, h, rubber)
-    fascia = cross_plane('Front intake', d.BODY_DEPTH+d.FRONT_OVERHANG, 0, 0)
+    # North product sheet, cover photo: ten walnut slats across the black front.
+    # Their profile is estimated within the existing 447 mm exterior envelope.
+    slat_depth = 4.5
+    front = d.BODY_DEPTH+d.FRONT_OVERHANG
+    fascia = cross_plane('Front intake', front-slat_depth, 0, 0)
     holes = [rounded(rect(row, h, d.FRONT_VENT_HEIGHT, d.FRONT_VENT_WIDTH), d.SKIN)
              for row in d.FASCIA_ROWS for h in d.FASCIA_RAILS]
     slab('Perforated metal face', rect(d.BODY_HEIGHT/2, d.WIDTH/2, d.BODY_HEIGHT, d.WIDTH),
-         0, d.FRONT_OVERHANG, outer, fascia, holes=holes)
+         0, d.FRONT_OVERHANG-slat_depth, outer, fascia, holes=holes)
+    walnut = material('Natural oak' if xl else 'Oiled walnut', (.64, .43, .24) if xl else (.26, .133, .078), .02, .52)
+    for i in range(10):
+        outline = rect(d.BODY_HEIGHT/2, 16+i*(d.WIDTH-32)/9, d.BODY_HEIGHT-19, 8.8)
+        slab('Walnut slat', outline, -slat_depth, slat_depth, walnut, fascia, bevel=.65)
     start = d.GLASS_REAR+d.GLASS_DEPTH+d.FRONT_STRIP_GAP
-    block('Fixed front side strip', (d.BODY_DEPTH-start, d.BODY_HEIGHT, d.SKIN),
+    block('HANDLE_case.stand', (d.BODY_DEPTH-start, d.BODY_HEIGHT, d.SKIN),
           (start+d.BODY_DEPTH)/2, d.GLASS_ROW, d.WIDTH-d.SKIN/2, coat)
     for row in (d.LIP/2, d.BODY_HEIGHT-d.LIP/2):
         block('Glass sill', (start, d.LIP, d.SKIN), start/2, row, d.WIDTH-d.SKIN/2, edge)
@@ -385,7 +455,7 @@ def enclosure():
         row = d.GLASS_ROW + sign*(d.GLASS_HEIGHT-d.RAIL_W)/2
         block('Rail return', (d.GLASS_DEPTH, d.RAIL_W, d.SKIN), d.GLASS_REAR+d.GLASS_DEPTH/2, row,
               d.GLASS_FLOOR-d.RAIL_DROP-d.LOWER_GROOVE-d.SKIN/2, edge)
-    for suffix, row in zip(('Upper', 'Lower'), d.FAN_ROWS):
+    for suffix, row in zip(('Upper', 'Middle', 'Lower') if xl else ('Upper', 'Lower'), d.FAN_ROWS):
         front_fan(suffix, row)
 
 

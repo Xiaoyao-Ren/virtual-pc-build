@@ -113,7 +113,10 @@ def build_plug(root, handle_name, outlet_name, split=False, *, columns=4, branch
                 continue
             # Pack the ATX leads into staggered rows within the 8 mm animated bundle.
             entry = circle(x, y, 1.05, 10)
-            if columns == 4:
+            if branch_outlet and col < 2:
+                # Keep the small outer group together at the short 10-pin takeoff.
+                bundle = circle(-12.0 + (col - .5) * .95, (row - .5) * .95, .52, 10)
+            elif columns == 4:
                 bundle = circle(x*.37, y*.40, .76, 10)
             else:
                 bundle = circle((col-(columns-1)/2)*.55, (row-.5)*2.5+(col%2-.5)*1.2, .52, 10)
@@ -128,4 +131,4 @@ def build_plug(root, handle_name, outlet_name, split=False, *, columns=4, branch
     empty(outlet_name, (0, 0, back+tail), parent=root)
     if branch_outlet:
         # The 10-pin branch joins the 18-pin bundle on the side facing its socket.
-        empty(branch_outlet, (-2.5, 0, back+tail), parent=root)
+        empty(branch_outlet, (-12.0, 0, back+tail), parent=root)

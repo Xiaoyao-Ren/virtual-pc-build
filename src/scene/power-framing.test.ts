@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { Box3, Group, MathUtils, Mesh, Object3D, Raycaster, TubeGeometry, Vector2, Vector3, type Curve } from 'three'
 import { am5Content as content } from '../content/am5'
+import { buildContent, defaultSelection } from '../content/builds'
 import { installMatingFace } from './snap'
 import { instantiate } from './part-instance'
 import { activeRoute, outletReach, plugCableSpec, restOffset, routedCurves, setHangingPose } from './cable'
@@ -9,7 +10,7 @@ import { bindPose } from './pose-node'
 import { completeState, demoState } from '../engine/presets'
 import { nextStep } from '../engine/guide'
 import { loadBuild, loadModel } from '../models/build-fixture'
-import { chooseFraming, frameFor } from './bench-camera'
+import { chooseFraming, frameFor, isHdmiPort } from './bench-camera'
 import { cameraFor, canvases, checkHit } from './__fixtures__/power-camera'
 
 it('frames the completed build and both cable drags at the power hardware', () => {
@@ -61,14 +62,18 @@ function checkWire(curves: Curve<Vector3>[], diameter: number, length: number, s
 }
 
 it.each([
-  [false, 'case.psu'], [true, 'case.psu'], [false, 'bench.psuDesk'], [true, 'bench.psuDesk'],
-] as const)('power close-ups and routed cables with glass mounted = %s and PSU at %s', async (glass, seat) => {
+  [false, 'case.psu', defaultSelection], [true, 'case.psu', defaultSelection],
+  [false, 'bench.psuDesk', defaultSelection], [true, 'bench.psuDesk', defaultSelection],
+  [true, 'case.psu', { gpu: 'pulse9060xt', psu: 'rm1000x' }],
+] as const)('power close-ups and routed cables with glass mounted = %s, PSU at %s and parts %j', async (glass, seat, selection) => {
+  const content = buildContent(selection)
+  const hdmiPorts = content.slots.map(slot => slot.id).filter(isHdmiPort)
   const state = completeState(content)
   state.placements.glassPanel.slot = glass ? 'case.side' : 'bench.glassDesk'
   state.placements.psu.slot = seat
   for (const rotation of [0, 180] as const) {
     state.placements.psu.rotation = rotation
-    const build = await loadBuild(state)
+    const build = await loadBuild(state, content)
     const nodes = new Map<string, Object3D>()
     for (const slot of content.slots.filter(slot => slot.matingFace)) {
       const node = build.node(slot.host, 'SLOT_' + slot.id)
@@ -84,7 +89,7 @@ it.each([
     objects.push(...[...nodes.values()].filter(n => !(n instanceof Mesh)))
     for (const [width, height] of canvases) {
       const overview = cameraFor('power', 'psu.ac', nodes, width, height)
-      for (const key of ['button', 'screen', 'psu.ac', 'mb.hdmi', 'gpu.hdmi']) {
+      for (const key of ['button', 'screen', 'psu.ac', ...hdmiPorts]) {
         const ndc = at(nodes.get(key)!).project(overview)
         expect(Math.max(Math.abs(ndc.x), Math.abs(ndc.y))).toBeLessThan(.98)
       }
@@ -101,12 +106,12 @@ it.each([
       const ray = new Raycaster()
       ray.setFromCamera(new Vector2(projected.x, projected.y), read)
       expect(ray.intersectObjects(objects, false)[0]?.object).toBe(screen)
-      for (const focus of ['mb.hdmi', 'gpu.hdmi'] as const) {
+      for (const focus of hdmiPorts) {
         const node = nodes.get(focus)!
         const camera = cameraFor('powerRear', focus, nodes, width, height)
         checkHit(node, at(node), camera, objects, width, height)
-        const neighbours = focus === 'gpu.hdmi' ? [22, 44, 66].map(mm => new Vector3(mm / 1000, 0, 0))
-          : [new Vector3(0, 0, -.0138)]
+        const neighbours = focus === 'mb.hdmi' ? [new Vector3(0, 0, -.0138)]
+          : selection.gpu === 'dual5060ti' ? [22, 44, 66].map(mm => new Vector3(mm / 1000, 0, 0)) : []
         for (const offset of neighbours) {
           const projected = node.localToWorld(offset).project(camera)
           const ray = new Raycaster()
@@ -134,7 +139,7 @@ it.each([
         }
       }
     }
-    for (const [id, destinations] of [['acPlug', ['psu.ac']], ['hdmiPlug', ['gpu.hdmi', 'mb.hdmi']]] as const) {
+    for (const [id, destinations] of [['acPlug', ['psu.ac']], ['hdmiPlug', hdmiPorts]] as const) {
       const part = content.parts.find(p => p.id === id)!, tether = part.tether!
       const outlet = build.node(tether.host, tether.node)
       const routes = new Map(tether.route!.map(route => [route.part + ':' + route.node, build.node(route.part, route.node)]))

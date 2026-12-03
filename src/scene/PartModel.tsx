@@ -5,7 +5,7 @@ import {
   Group, MathUtils, Matrix4, Quaternion, Vector3, type Camera, type Object3D,
 } from 'three'
 import { applyAction, assemblyLockReason, cableHeadAction, canLift, connectedTether } from '../engine/apply'
-import { modelPlacement } from '../content/am5/power'
+import { modelPlacement } from '../engine/poses'
 import { installMatingFace, projectScreen } from './snap'
 import { handleNode, inactiveHandleReason, pickHandleAction } from '../engine/handles'
 import type { PartDef, SlotDef } from '../engine/types'
@@ -23,6 +23,8 @@ import { activeRoute, outletReach, registerCableSurface, type CableGuide } from 
 import { HangingPlug, PlugCable } from './Cable.tsx'
 import { AirflowArrow } from './AirflowArrow'
 import { ModelPostEffects } from './PostEffects'
+import { fanPivot, postLeds } from './post-timeline'
+import { isHdmiPort } from './bench-camera'
 import { instantiate } from './part-instance'
 import { SlotMarker } from './SlotMarker'
 import { StandoffMarkers } from './StandoffMarkers'
@@ -56,7 +58,7 @@ type PartProps = InteractiveSceneProps & { onHostGrip?(event: ThreeEvent<Pointer
 
 function SlotContents({ slot, socket, ...props }: PartProps & { slot: SlotDef; socket: Object3D }) {
   const { sockets } = props
-  const occupant = props.content.parts.find(part => modelPlacement(props.build, part.id)?.slot === slot.id)
+  const occupant = props.content.parts.find(part => modelPlacement(props.content, props.build, part.id)?.slot === slot.id)
   const offset = occupant?.tether?.approaches?.[slot.id] ?? slot.cableApproach
   const guide = offset && { socket, offset }
   useLayoutEffect(() => {
@@ -69,7 +71,7 @@ function SlotContents({ slot, socket, ...props }: PartProps & { slot: SlotDef; s
   const marked = guided || preview
   const landing = useRef<Group>(null)
   const invalidate = useThree(state => state.invalidate)
-  const rotation = occupant ? modelPlacement(props.build, occupant.id)?.rotation ?? 0 : 0
+  const rotation = occupant ? modelPlacement(props.content, props.build, occupant.id)?.rotation ?? 0 : 0
   const wasCarried = useRef(false)
   const socketRotation = useMemo(() => new Quaternion(), [])
   const previousOccupant = useRef(occupant)
@@ -125,8 +127,11 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
   const poseRevisionRef = props.poseRevision
   const { content, build, onAction, guidance, poses, routes, setRoutes, beforeAcIn } = props
   const model = useMemo(() => instantiate(scene), [scene])
+  const hasPostEffects = model.nodes.has('SCREEN_monitor') || model.nodes.has('LED_case.power') ||
+    postLeds.some(led => model.nodes.has('LED_mb.qled.' + led)) ||
+    Object.keys(content.postEffects?.fans ?? {}).some(key => model.nodes.has(fanPivot(key, part.id) ?? ''))
   useLayoutEffect(() => {
-    registerCableSurface(model.root, part.kind, part.fixed)
+    registerCableSurface(model.nodes.get('PIVOT_case.storageStand') ?? model.root, part.kind, part.fixed)
     const points = [...model.nodes].filter(([name]) => name.startsWith('ROUTE_'))
       .map(([name, node]) => [part.id + ':' + name, node] as const)
     if (!points.length) return
@@ -165,8 +170,8 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
     const focus = [
       ['button', model.nodes.get('HANDLE_case.powerButton')], ['screen', model.nodes.get('SCREEN_monitor')],
       [part.id, model.nodes.get('HANDLE_plug.body')],
-      ...['PART_ROOT', ...part.grips ?? [], ...content.actions.flatMap(action =>
-        action.host === part.id && action.handle && content.power?.allowedActions.includes(action.id) ? [action.handle] : [])].map(name => [cueNodeKey({ part: part.id, name }), model.nodes.get(name)] as const),
+      ...[...model.nodes].filter(([name]) => name === 'PART_ROOT' || /^(HANDLE|PIVOT|ROUTE)_/.test(name))
+        .map(([name, node]) => [cueNodeKey({ part: part.id, name }), node] as const),
     ] as const
     for (const [key, node] of focus) if (node) sockets.set(key, node)
     return () => { for (const [key, node] of focus) if (node && sockets.get(key) === node) sockets.delete(key) }
@@ -218,7 +223,9 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
   const source = guidance.cues.find(cue => cue.role === 'source')?.node
   const sourceGrips = source && 'part' in source && source.part !== part.id
     ? content.parts.find(p => p.id === source.part)?.grips : undefined
-  const highlights = guidance.highlight.filter(name => !sourceGrips?.includes(name))
+  const openFaces = useMemo(() => new Set(content.slots.filter(slot => slot.host === part.id && slot.matingFace)
+    .map(slot => 'SLOT_' + slot.id)), [content.slots, part.id])
+  const highlights = guidance.highlight.filter(name => !sourceGrips?.includes(name) && !openFaces.has(name))
   useHighlights(model, [...highlights, ...arrows.map(({ stage }) => stage.handle)], invalidate)
 
   const home = useMemo(() => part.home ? {
@@ -268,7 +275,7 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
     const inspect = props.onSelectFrame ?? props.onFrame
     if (props.powerContext) {
       const slot = event.object.userData.name?.replace(/^SLOT_/, '')
-      if (slot === 'gpu.hdmi' || slot === 'mb.hdmi' || slot === 'psu.ac') {
+      if (isHdmiPort(slot) || slot === 'psu.ac') {
         inspect?.('powerRear', slot)
         return
       }
@@ -343,7 +350,7 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
       return
     }
     if (part.fixed || (part.grips && !grip) || (handle && !grip && !toolHandles.has(handle))) return
-    const from = modelPlacement(currentBuild, part.id)
+    const from = modelPlacement(content, currentBuild, part.id)
     if (from && !unplug) {
       const check = canLift(content, currentBuild, part.id)
       if (!check.ok) {
@@ -395,15 +402,14 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
       >
         {part.id === 'rearFan' && props.airflowVisible && !pickedUp && <AirflowArrow />}
       </primitive>
-      {['case', 'motherboard', 'coolerFan', 'rearFan', 'monitor'].includes(part.id) &&
-        <ModelPostEffects nodes={model.nodes} />}
+      {hasPostEffects && <ModelPostEffects nodes={model.nodes} part={part.id} />}
       {outlet && part.tether && !pickedUp &&
-        <PlugCable from={outlet} to={plugEnd} lengthMm={part.tether.lengthMm} diameterMm={part.tether.diameterMm} departureMm={part.tether.departureMm} guide={guide} via={via} />}
+        <PlugCable from={outlet} to={plugEnd} lengthMm={part.tether.lengthMm} diameterMm={part.tether.diameterMm} departureMm={part.tether.departureMm} terminalMm={part.tether.terminalMm} guide={guide} via={via} />}
       {(part.fixed || build.placements[part.id]) && content.parts.map(plug => {
         if (plug.tether?.host !== part.id) return null
         const source = model.nodes.get(plug.tether.node)
         return source && <Fragment key={plug.id}>{createPortal(<primitive object={props.outlets.get(plug.id)!}>
-          {!modelPlacement(build, plug.id) && <PartModel part={plug} {...props} onHostGrip={onHostGrip} />}
+          {!modelPlacement(content, build, plug.id) && <PartModel part={plug} {...props} onHostGrip={onHostGrip} />}
         </primitive>, source)}</Fragment>
       })}
       {part.id === 'bench' && content.parts.map(accessory => {
@@ -421,7 +427,7 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
       })}
     </>
   )
-  if (!outlet || !part.tether || modelPlacement(build, part.id)) return contents
+  if (!outlet || !part.tether || modelPlacement(content, build, part.id)) return contents
   return <HangingPlug outlet={outlet} tether={part.tether} rotation={build.placements[part.tether.host]?.rotation ?? 0} via={via}>
     {contents}
   </HangingPlug>

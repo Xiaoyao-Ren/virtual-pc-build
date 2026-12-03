@@ -10,6 +10,8 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
+            // Both interfaces use React. Keep its runtime independent of the lazy 3D scene.
+            { name: 'react', test: /node_modules\/(react|scheduler)\//, priority: 1 },
             { name: 'three-core', test: /three\/build\/three\.core\.js$/ },
             { name: 'three-renderer', test: /three\/build\/three\.module\.js$/ },
             { name: 'react-three-fiber', test: /node_modules\/@react-three\/fiber\// },

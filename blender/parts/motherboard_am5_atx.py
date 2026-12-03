@@ -10,6 +10,7 @@ from am5_dimensions import CPU_KEY_X, DIMM_KEY_X, DIMM_WIDTH, PWM_TONGUE_X
 from am5_package import heat_spreader, package_substrate
 import case_dimensions as case
 from front_panel import add_headers
+from sata_storage import board_port
 from eps_connector import atx_square, keyed_profile
 from cooler_hardware import AMD_PITCH, FIT, HOLE_X, HOLE_Y, SPACER_HEIGHT, screw as mounting_screw
 from mesh_contact import world_bvh
@@ -106,12 +107,12 @@ def bent_rod(points, radius, parent):
     bpy.ops.object.convert(target='MESH')
 
 
-def board_blank():
+def board_blank(cpu_x=128, cpu_row=91, hole_x=HOLE_X, hole_y=HOLE_Y):
     drills = [at(x, row)[:2] for x, row in case.BOARD_DRILLS.values()]
     empty('SLOT_mb.screws', parent=root)
     slab('ATX PCB', rounded(rect(0, 0, case.BOARD_W, case.BOARD_H), 2.5), 0, case.PCB_THICK, pcb, root, 0.13,
          holes=[circle(x, y, 2.05) for x, y in drills] +
-               [circle(*at(128+x, 91+y)[:2], 2.15) for x in (-HOLE_X, HOLE_X) for y in (-HOLE_Y, HOLE_Y)])
+               [circle(*at(cpu_x+x, cpu_row+y)[:2], 2.15) for x in (-hole_x, hole_x) for y in (-hole_y, hole_y)])
     pads, ticks = [], []
     for x, y in drills:
         pads.extend(ring(circle(x, y, 4.2), circle(x, y, 2.05)))
@@ -213,6 +214,7 @@ def resting_angle(plate, cpu_slot, cover=None):
 
 def cooler_mounts(assembly, cpu_seat):
     seat = 1.68  # Mask and artwork top out at 1.68 mm above the PCB datum.
+    empty('SLOT_mb.aioStandoffs', (0, 0, seat), parent=assembly)
     empty('SLOT_mb.cooler.spacers', (0, 0, seat), parent=assembly)
     for side, x in [('E', HOLE_X), ('W', -HOLE_X)]:
         empty('SLOT_mb.cooler.bracket' + side, (x, 0, seat + SPACER_HEIGHT + FIT),
@@ -249,9 +251,9 @@ def cooler_mounts(assembly, cpu_seat):
             fixing.location.z = z
 
 
-def fan_headers():
+def fan_headers(headers=None):
     # Centres and tongue directions estimated from the component-side layout, ASUS 1-2.
-    headers = [('CPU_FAN', 172, 18, 0), ('CPU_OPT', 172, 26, 0), ('AIO_PUMP', 179, 4, 0),
+    headers = headers or [('CPU_FAN', 172, 18, 0), ('CPU_OPT', 172, 26, 0), ('AIO_PUMP', 179, 4, 0),
                ('CHA_FAN1', 50, 165, -90), ('CHA_FAN2', 236, 174, 0),
                ('CHA_FAN3', 112, 299, 180), ('CHA_FAN4', 209, 299, 180)]
     # Estimated cooler lead bends in board drawing coordinates. A lead going to the
@@ -262,6 +264,19 @@ def fan_headers():
               ('M2Edge', 146.1, 172.1, 13.5)]
     for name, x, row, height in guides:
         empty('ROUTE_mb.fan.' + name, at(x, row, height), parent=root)['certainty'] = 'hint'
+    cpu_header = next((h for h in headers if h[0] == 'CPU_FAN'), None)
+    if cpu_header:
+        # A loose PWM lead parks beside the primary header, upstream of the DIMM bank.
+        _, cx, row, _ = cpu_header
+        intel = row < 10
+        park_x = cx + 24 if intel else cx - 12
+        park_row = max(row - 7, 3)
+        empty('ROUTE_mb.fan.CpuPark', at(park_x, park_row + 5, 32), parent=root)['certainty'] = 'hint'
+        # A pump lead follows the outer edge of the upper VRM bank before
+        # turning in to the CPU header. This datum travels with the board.
+        empty('ROUTE_mb.fan.PumpEdge',
+              at(park_x - 47 if intel else park_x - 41, park_row + (27 if intel else 19), 34),
+              parent=root)['certainty'] = 'hint'
     for name, x, row, turn in headers:
         base = empty(name + ' header', at(x, row), (0, 0, turn), root)
         box('Header base', (10.7, 5.4, 2.0), (0, 0, 2.60), .18, black, base)
@@ -375,8 +390,8 @@ def socket():
     frame[0].name = 'Socket frame'
 
 
-def dimm_slot(name, x, color):
-    slot = island('DIMM ' + name, x, 84)
+def dimm_slot(name, x, color, row=84):
+    slot = island('DIMM ' + name, x, row)
     slot_id = 'mb.dimm.' + name
     seat = 4.10
     empty('SLOT_' + slot_id, (0, 0, seat), (0, 0, 90), slot)
@@ -469,6 +484,10 @@ def rear_io_vrm():
     slab('I-O armour', hood, 19.7, 2.6, iron, io, 0.58)
     label('I-O legend', 'TUF GAMING', 5.4, (-5.4, -35, 22.34), silk, io, (0, 0, 90))
     flat('Armour accent', [[(-12, -56), (-9, -60), (-9, -36), (-12, -32)]], 22.34, ochre, io)
+    vrm()
+
+
+def vrm():
     for name, x, row, across, length, count, turn in [
             ('West VRM', 48, 83, 26, 127, 7, 0), ('North VRM', 123, case.NORTH_VRM_ROW, 24, 84, 5, 90)]:
         part = island(name, x, row)
@@ -631,7 +650,7 @@ def m2_desk_pose(pivot, plate, heads):
                     {'axis': 'z', 'deg': degrees(atan2(normal.x, normal.z))}]}
 
 
-def m2_heatsink():
+def m2_heatsink(intel=False):
     # Keep the movable frame at identity; the fixed mount carries the board datum.
     base = empty('M.2_1 cover seat', at(122, 161, 8.15), parent=root)
     pivot = empty('PIVOT_mb.m2_1.heatsink', parent=base)
@@ -639,8 +658,14 @@ def m2_heatsink():
     mounting_hole = (43.1, -3)
     outline = [(-55, -8.5), (-52.5, -11), (53, -11), (56, -8),
                (56, 10.5), (-54.2, 10.5), (-55, 9.7)]
+    if intel:
+        # Z790 M.2_1 also accepts a 22110. The 2280 Q-Latch is independent
+        # of the heatsink screws. This frame is turned 180° by the Z790 builder.
+        screws = [(-82, 0), (43, 4)]
+        mounting_hole = (-89.1, -4)
+        outline = [(-86,-10),(-83,-11),(46,-11),(49,-8),(49,10),(-83,10),(-86,7)]
     plate = slab('HANDLE_mb.m2_1.heatsink', rounded(outline, 0.65), 0, 3.6, iron, pivot, 0.25,
-                 holes=[circle(x, y, 1.15) for x, y in screws] + [circle(*mounting_hole, 4.35)])
+                 holes=[circle(x, y, 1.15) for x, y in screws] + ([] if intel else [circle(*mounting_hole, 4.35)]))
     trim = empty('M.2 cover finish', parent=plate)
     # Broken grid and machined rails follow the factory short cover.
     grid = []
@@ -682,8 +707,16 @@ def m2_heatsink():
         cylinder('Drive floor', 1.9, 0.12, (0, 0, 0.10), mat=black, parent=head)
         cylinder('Captive shank', 0.69, 7.4, (0, 0, -3.65), mat=black, parent=head)
         heads.append(head)
-    pivot['desk'] = m2_desk_pose(pivot, plate, heads)
-    rx, ry, _ = at(173, 157)
+    desk = m2_desk_pose(pivot, plate, heads)
+    if intel:
+        # The entire Z790 mount faces the opposite direction. Its parking
+        # translation is in this frame, while the desk remains north of the PCB.
+        desk['pos'][0], desk['pos'][2] = mm(-42), mm(183)
+    pivot['desk'] = desk
+    if intel:
+        x,y,_ = at(40,161)
+        slab('22110 standoff',circle(x,y,2.45),1.6,6.52,steel,root,.08,holes=[circle(x,y,.90)])
+    rx, ry, _ = at(165 if intel else 173, 157)
     slab('Right cover standoff', circle(rx, ry, 2.45), 1.6, 6.52, steel, root, 0.08,
          holes=[circle(rx, ry, 0.90)])
 
@@ -713,12 +746,11 @@ def storage():
     chevron = [(-11, 10), (0, 4.9), (11, 10), (11, 6.8), (0, 1.5), (-11, 6.8)]
     flat('Chipset insignia', [chevron], 10.94, ochre, pch)
     label('Chipset legend', 'B650', 6.2, (-8.5, -7.5, 10.95), silk, pch)
-    for row in (199, 216, 233, 250):
-        box('SATA port', (13, 14, 9), at(237, row, 6.1), 0.45, black, root)
-        box('SATA mouth', (0.18, 9.4, 3.1), at(243.6, row, 6.1), mat=gray, parent=root)
+    for number, row in enumerate((197, 214, 231, 248), 1):
+        board_port(root, number, at(243.7, row, 5.45), True, black, gold, silk)
 
 
-def board_controllers():
+def board_controllers(led_x=235.5, led_row=20):
     for x, row, size, turn in [(127, 208, 13.8, 0), (34, 218, 8.4, 45),
                               (67, 147, 6, 0), (152, 282, 7.6, 0), (31, 255, 7, 0)]:
         chip = island('Controller IC', x, row)
@@ -743,7 +775,7 @@ def board_controllers():
     # Untinted lenses at rest. Keep the four POST emission colours on their materials.
     lights = [('CPU', '#ff3024'), ('DRAM', '#ffc600'), ('VGA', '#ffffff'), ('BOOT', '#baff32')]
     for i, (name, color) in enumerate(lights):
-        u, v, _ = at(235.5, 20+i*2.3)
+        u, v, _ = at(led_x, led_row+i*2.3)
         lens = material('Q-LED ' + name, (.22, .23, .20), roughness=.30)
         lens['litColor'] = color
         box('LED_mb.qled.' + name, (1.9, 1.05, .6), (u+3.6, v, 1.95), mat=lens, parent=root)
@@ -804,36 +836,42 @@ def pack_fixed_geometry(keep):
             bpy.data.objects.remove(obj, do_unlink=True)
 
 
-board_blank()
-socket()
-for bank, x, color in [('A1', 185, black), ('A2', 194, gray), ('B1', 204, black), ('B2', 213, gray)]:
-    dimm_slot(bank, x, color)
-rear_io_vrm()
-eps_header = power_connector('EPS 8 pin', 59, 8, 4, True)
-empty('SLOT_mb.atx12v1', (0, 0, 3.35), parent=eps_header)  # 0.05 mm above the socket floor
-power_connector('EPS 4 pin', 42.5, 8, 2, True)
-atx_header = power_connector('ATX 24 pin', 236.5, 83, 12, False)
-empty('SLOT_mb.atxPwr', (0, 0, 3.35), parent=atx_header)
-pcie('PCIEX16_1', case.PCIE_ROW, 90, True)
-pcie('PCIEX1_1', 224, 24, False)
-pcie('PCIEX16_2', 244, 90, False)
-pcie('PCIEX1_2', 284, 24, False)
-storage()
-board_controllers()
-lower_board()
-add_headers(root, at, black, steel, gold, silk)
-fan_headers()
-collision_meshes = {'EPS 8 pin keyed shroud', 'ATX PCB', 'Integrated I-O shield', 'Socket frame', 'Lever catch', 'M.2_1 housing',
-                    'PCIEX16_1 floor', 'PCIEX16_1 north', 'PCIEX16_1 south'}
-collision_meshes.update('LED_mb.qled.' + name for name in ('CPU', 'DRAM', 'VGA', 'BOOT'))
-pack_fixed_geometry(collision_meshes)
-# Raise the pick surfaces 0.01 mm above the mask to avoid coincident ray hits.
-grip_material = material('Invisible edge grip', (0, 0, 0))
-grip_material.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = 0
-grip_material.surface_render_method = 'BLENDED'
-grips = [box('HANDLE_mb.grip' + side, (4, 130, 1.6), (x, y, 0.81), mat=grip_material, parent=root)
-         for side, x, y in [('W', -120, -68), ('E', 120, 50)]]
-export_glb(out, keep=collision_meshes)
-for grip in grips:
-    grip.hide_render = True  # Workbench previews ignore the material alpha.
-render_preview(preview, (0.78, -0.70, 1.65))
+def finish_board(extra_keep=()):
+    collision_meshes = {'EPS 8 pin keyed shroud', 'ATX PCB', 'Integrated I-O shield', 'Socket frame', 'Lever catch', 'M.2_1 housing',
+                        'PCIEX16_1 floor', 'PCIEX16_1 north', 'PCIEX16_1 south'}
+    collision_meshes.update('LED_mb.qled.' + name for name in ('CPU', 'DRAM', 'VGA', 'BOOT'))
+    collision_meshes.update(extra_keep)
+    pack_fixed_geometry(collision_meshes)
+    # Raise the pick surfaces 0.01 mm above the mask to avoid coincident ray hits.
+    grip_material = material('Invisible edge grip', (0, 0, 0))
+    grip_material.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = 0
+    grip_material.surface_render_method = 'BLENDED'
+    grips = [box('HANDLE_mb.grip' + side, (4, 130, 1.6), (x, y, 0.81), mat=grip_material, parent=root)
+             for side, x, y in [('W', -120, -68), ('E', 120, 50)]]
+    export_glb(out, keep=collision_meshes)
+    for grip in grips:
+        grip.hide_render = True  # Workbench previews ignore the material alpha.
+    render_preview(preview, (0.78, -0.70, 1.65))
+
+
+if __name__ == '__main__':
+    board_blank()
+    socket()
+    for bank, x, color in [('A1', 185, black), ('A2', 194, gray), ('B1', 204, black), ('B2', 213, gray)]:
+        dimm_slot(bank, x, color)
+    rear_io_vrm()
+    eps_header = power_connector('EPS 8 pin', 59, 8, 4, True)
+    empty('SLOT_mb.atx12v1', (0, 0, 3.35), parent=eps_header)  # 0.05 mm above the socket floor
+    power_connector('EPS 4 pin', 42.5, 8, 2, True)
+    atx_header = power_connector('ATX 24 pin', 236.5, 83, 12, False)
+    empty('SLOT_mb.atxPwr', (0, 0, 3.35), parent=atx_header)
+    pcie('PCIEX16_1', case.PCIE_ROW, 90, True)
+    pcie('PCIEX1_1', 224, 24, False)
+    pcie('PCIEX16_2', 244, 90, False)
+    pcie('PCIEX1_2', 284, 24, False)
+    storage()
+    board_controllers()
+    lower_board()
+    add_headers(root, at, black, steel, gold, silk)
+    fan_headers()
+    finish_board()

@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs'
 import { Box3, type Curve, Group, MathUtils, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera, Quaternion, Raycaster, Triangle, TubeGeometry, Vector2, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { am5Content } from '../content/am5'
+import { buildContent } from '../content/builds'
+import { graphicsCards, powerSupplies, legacySelections } from '../content/catalog'
 import { gpuSlot, pciScrew, seatFlag } from '../content/am5/flags'
 import { atxHoles, boardGrips, boardScrew, caseModel, extraHoles, extraHolesUnderBoard, screwHoles, thumbScrews } from '../content/am5/case'
 import { coolerModel, doAction, put, towerDesk, turns } from '../content/am5/cooler'
@@ -30,8 +32,10 @@ import { dropRadius, findSnap } from '../scene/snap'
 
 const benchCanvases = [[900, 700], [1136, 760], [1500, 900], [390, 844], [375, 667], [320, 300]]
 
-it('导出的零件模型含有内容所引用的安装位、点击网格与活动节点', async () => {
-  const { parts, slots, actions, poses, gestures } = am5Content
+const catalogBuilds = legacySelections
+
+it.each(catalogBuilds)('$platform + $gpu + $psu 的 GLB 包含内容使用的安装位、抓取面与活动节点', async selection => {
+  const { parts, slots, actions, poses, gestures } = buildContent(selection)
   const missing: string[] = []
   for (const model of new Set(parts.map(part => part.model))) {
     const owners = new Set(parts.filter(part => part.model === model).map(part => part.id))
@@ -828,6 +832,8 @@ it('checks the fixed spans of declared routes against their cable lengths in the
     state = result.state
     await check()
   }
+  const fanUp = { ...state, placements: { ...state.placements, psu: { ...state.placements.psu, rotation: 180 as const } } }
+  await check(fanUp)
   // Exercise the optional board-header routes beyond the two guided fan connections.
   for (const header of ['CPU_OPT', 'CHA_FAN3']) {
     for (const part of ['frontFanLowerPlug', 'frontFanUpperPlug']) {
@@ -844,7 +850,7 @@ it('checks the fixed spans of declared routes against their cable lengths in the
       await check(result.state)
     }
   }
-  expect(checked).toEqual(new Set(declared))
+  expect(declared.filter(point => !checked.has(point))).toEqual([])
 }, 60_000)
 
 it('rejects an exhausted route budget measured between two mounted GLB nodes', async () => {
@@ -1111,7 +1117,7 @@ it('机箱装配节点、玻璃下沿转轴和防脱螺丝使用导出的局部�
   const size = worldBox(chassis.scene).getSize(new Vector3())
   expect(size.toArray()).toEqual([expect.closeTo(.447, 6), expect.closeTo(.215, 6), expect.closeTo(.469, 6)])
   const carrier = chassis.node('PIVOT_case.boardCarrier')
-  expect(carrier.parent).toBe(chassis.node('PART_ROOT'))
+  expect(carrier.parent).toBe(chassis.node('PIVOT_case.storageStand'))
   const tray = chassis.node('SLOT_case.tray')
   expect(tray.parent).toBe(carrier)
   const seated = seatedBoardState()
@@ -1119,7 +1125,7 @@ it('机箱装配节点、玻璃下沿转轴和防脱螺丝使用导出的局部�
   expect(worldPoint(tray).distanceTo(new Vector3(...caseModel.trayOrigin))).toBeLessThanOrEqual(1e-6)
   expect(tray.getWorldQuaternion(new Quaternion()).angleTo(new Quaternion())).toBeLessThanOrEqual(1e-6)
   const side = chassis.node('SLOT_case.side')
-  expect(side.parent).toBe(chassis.node('PART_ROOT'))
+  expect(side.parent).toBe(chassis.node('PIVOT_case.storageStand'))
   for (const name of ['Chassis', 'Rear bulkhead', 'PCI covers', 'Rear fan mount', 'PSU shroud',
     'Drive tray A', 'Front fan upper', 'Front fan lower']) {
     expect(worldBox(chassis.node(name)).isEmpty(), name).toBe(false)
@@ -1303,7 +1309,7 @@ it('电源两侧抓取条透明可拾取，风扇格栅在桌面与侧放机箱�
     expect(ray.intersectObject(psu.scene)[0]?.object).toBe(grip)
   }
   const carrier = chassis.node('PIVOT_case.psuCarrier'), seat = chassis.node('SLOT_case.psu')
-  expect(carrier.parent).toBe(chassis.node('PART_ROOT'))
+  expect(carrier.parent).toBe(chassis.node('PIVOT_case.storageStand'))
   const grille = psu.node('PSU fan grille') as Mesh
   expect(grille).toBeInstanceOf(Mesh)
   // Use the production grille's exterior cap, including its actual surface normal.
@@ -1336,21 +1342,25 @@ it('电源两侧抓取条透明可拾取，风扇格栅在桌面与侧放机箱�
 })
 
 const cpuPcieCenters = [[99, 22], [116, 22], [135, 22], [116, 43], [135, 43]]
+const rmxPanels = [
+  { model: 'psu_rm850x', shared: cpuPcieCenters, sata: [13, 27, 42] },
+  { model: 'psu_rm1000x', shared: [[99, 22], [116, 22], [135, 22], [99, 43], [116, 43], [135, 43]], sata: [13, 27, 42, 57, 72] },
+]
 
-it('电源模组面距 AC 面 160 mm，十一座插孔按 RM850x 正视图排列', async () => {
-  const psu = await loadModel('psu_rm850x')
+it.each(rmxPanels)('$model 模组面距 AC 面 160 mm，每个座的端子按实物正视图排列', async ({ model, shared, sata }) => {
+  const psu = await loadModel(model)
   const grilleSize = worldBox(psu.node('PSU fan grille')).getSize(new Vector3())
   expect([grilleSize.x, grilleSize.y]).toEqual([expect.closeTo(.140, 6), expect.closeTo(.140, 6)])
   const acSize = worldBox(psu.node('PSU AC plate')).getSize(new Vector3())
   expect([acSize.x, acSize.z]).toEqual([expect.closeTo(.150, 6), expect.closeTo(.086, 6)])
-  const sockets = psu.node('Modular panel.Black connector housing')
+  const sockets = [psu.node('Modular panel.Black connector housing'), psu.node('Native socket datum.Black connector housing')]
   const cast = (u: number, v: number) =>
-    new Raycaster(new Vector3((u-75)/1000, -.18, (43-v)/1000), new Vector3(0, 1, 0)).intersectObject(sockets)
+    new Raycaster(new Vector3((u-75)/1000, -.18, (43-v)/1000), new Vector3(0, 1, 0)).intersectObjects(sockets)
   // Probe the moulded rim and each open pin cavity on the actual DC face.
   for (const [u, v, w, cols, rows] of [
     [27,23,40,9,2], [59,23,23,5,2], [81,22,20,6,2],
-    ...cpuPcieCenters.map(([x,y]) => [x,y,11,2,4]),
-    ...[13,27,42].map(x => [x,41,14,3,2]),
+    ...shared.map(([x,y]) => [x,y,11,2,4]),
+    ...sata.map(x => [x,41,14,3,2]),
   ]) {
     expect(cast(u-w/2+.25, v)[0]?.point.y).toBeCloseTo(-.160, 6)
     const pitch = cols === 6 ? 3.0 : 4.2
@@ -1510,10 +1520,10 @@ it('ATX 线经板外右缘上护孔，在两种电源朝向下均有足够的自
   }
 })
 
-it('EPS 电源端对正五个共用座、锁扣朝面板右侧且相邻插头不重叠', async () => {
-  const [psu, plug] = await Promise.all(['psu_rm850x', 'eps_psu_8pin'].map(loadModel))
+it.each(rmxPanels)('$model 的每个共用座均可接 EPS 头，卡扣同向，相邻胶壳不重叠', async ({ model, shared }) => {
+  const [psu, plug] = await Promise.all([model, 'eps_psu_8pin'].map(loadModel))
   const fitted: Box3[] = []
-  for (const [i, [u, v]] of cpuPcieCenters.entries()) {
+  for (const [i, [u, v]] of shared.entries()) {
     const seat = psu.node('SLOT_psu.cpuPcie' + (i + 1))
     expect(seat).toBeDefined()
     const center = new Vector3((u - 75) / 1000, -.160, (43 - v) / 1000)
@@ -1535,6 +1545,7 @@ const pcieTipRows = ['DDSS', 'SDDD']
 
 it.each([
   ['gpu_dual5060ti', 'SLOT_gpu.pcie8', pcieTipRows],
+  ['gpu_pulse9060xt', 'SLOT_gpu.pcie8', pcieTipRows],
   ['motherboard_am5_atx', 'SLOT_mb.atx12v1', ['DSSD', 'SDDS']],
 ] as const)('%s 的八针座孔按插头对插视图逐格对键', async (model, id, rows) => {
   const { scene, node } = await loadModel(model), slot = node(id)
@@ -1552,8 +1563,8 @@ it.each([
   }
 })
 
-it('PCIe 6+2 在显卡卡扣侧对键，压下后八个键柱齐平，抬起只移动附加两针', async () => {
-  const [gpu, plug] = await Promise.all(['gpu_dual5060ti', 'pcie_gpu_6p2'].map(loadModel))
+it.each(['gpu_dual5060ti','gpu_pulse9060xt'])('%s 的 6+2 在显卡卡扣侧对键，压下后八个键柱齐平，抬起只移动附加两针', async model => {
+  const [gpu, plug] = await Promise.all([model, 'pcie_gpu_6p2'].map(loadModel))
   const socket = gpu.node('SLOT_gpu.pcie8'), root = plug.node('PART_ROOT')
   const six = plug.node('HANDLE_pcieGpu.body'), two = plug.node('HANDLE_pcieGpu.two')
   const pivot = plug.node('PIVOT_pcieGpu.two'), outlet = plug.node('CABLE_plug.out')
@@ -1596,9 +1607,10 @@ it('PCIe 6+2 在显卡卡扣侧对键，压下后八个键柱齐平，抬起只�
   }
 })
 
-it('PCIe 650 mm 线从五个共用座经罩顶显卡走线孔，在两种电源朝向均可接到卡顶', async () => {
+it.each(catalogBuilds.filter(selection => selection.platform === 'am5'))('$platform + $gpu + $psu 的 650 mm 线可从每个共用座经罩顶走线，在两种电源朝向下接到卡顶', async selection => {
+  const content = buildContent(selection)
   const [chassis, board, gpu, psu, head, plug, glass] = await Promise.all(
-    ['case_north', 'motherboard_am5_atx', 'gpu_dual5060ti', 'psu_rm850x', 'pcie_psu_8pin', 'pcie_gpu_6p2', 'case_glass_panel'].map(loadModel))
+    ['case_north', 'motherboard_am5_atx', graphicsCards[selection.gpu].model, powerSupplies[selection.psu].model, 'pcie_psu_8pin', 'pcie_gpu_6p2', 'case_glass_panel'].map(loadModel))
   chassis.node('SLOT_case.tray').add(board.scene)
   chassis.node('SLOT_case.psu').add(psu.scene)
   board.node('SLOT_mb.pcie16_1').add(gpu.scene)
@@ -1611,6 +1623,7 @@ it('PCIe 650 mm 线从五个共用座经罩顶显卡走线孔，在两种电源�
   chassis.node('SLOT_case.side').add(glass.scene)
   chassis.scene.updateMatrixWorld(true)
   expect(worldBox(plug.scene).max.y).toBeLessThan(worldBox(glass.node('HANDLE_glass.panel')).min.y)
+  obstacles.push(glass.node('HANDLE_glass.panel') as Mesh)
   const route = chassis.node('ROUTE_case.shroudGpu'), hole = worldPoint(route)
   const roof = chassis.node('Shroud roof datum.Charcoal panels')
   // Shoot across the roof thickness. The bundle clears the hole, whose side lip is solid.
@@ -1620,13 +1633,13 @@ it('PCIe 650 mm 线从五个共用座经罩顶显卡走线孔，在两种电源�
   expect(across(hole.y + .015).length).toBeGreaterThan(0)
   const end = worldPoint(plug.node('CABLE_plug.out'))
   const socket = gpu.node('SLOT_gpu.pcie8')
-  const offset = am5Content.slots.find(s => s.id === 'gpu.pcie8')!.cableApproach!
+  const offset = content.slots.find(s => s.id === 'gpu.pcie8')!.cableApproach!
   const approach = new Vector3(...offset).applyQuaternion(socket.getWorldQuaternion(new Quaternion())).toArray()
   const spec = { ...plugCableSpec(650, 8), floorY: CASE_TRAY_Y_M }
   for (const angle of [0, Math.PI]) {
     psu.scene.rotation.y = angle
-    for (let i = 1; i <= 5; i++) {
-      psu.node('SLOT_psu.cpuPcie' + i).add(head.scene)
+    for (const port of content.slots.filter(slot => slot.id.startsWith('psu.cpuPcie'))) {
+      psu.node('SLOT_' + port.id).add(head.scene)
       const outlet = head.node('CABLE_pciePsu.out')
       const free = outletReach(outlet, [route], spec.lengthM)
       expect(free).toBeGreaterThan(hole.distanceTo(end))
@@ -1638,9 +1651,9 @@ it('PCIe 650 mm 线从五个共用座经罩顶显卡走线孔，在两种电源�
   }
 })
 
-it('EPS 从下仓穿过托盘背面到板顶靠机尾的实际开口，750 mm 能接到板座', async () => {
+it.each(rmxPanels)('$model 的 750 mm EPS 可从所有共享口经板顶开口接到板座', async ({ model, shared }) => {
   const [chassis, board, psu, plug, cpu] = await Promise.all(
-    ['case_north', 'motherboard_am5_atx', 'psu_rm850x', 'eps_psu_8pin', 'eps_cpu_4p4'].map(loadModel))
+    ['case_north', 'motherboard_am5_atx', model, 'eps_psu_8pin', 'eps_cpu_4p4'].map(loadModel))
   const via = ['ROUTE_case.shroud', 'ROUTE_case.epsTop'].map(chassis.node)
   const hole = worldPoint(via[1])
   chassis.node('SLOT_case.tray').add(board.scene)
@@ -1663,7 +1676,7 @@ it('EPS 从下仓穿过托盘背面到板顶靠机尾的实际开口，750 mm �
   try {
     for (const angle of [0, Math.PI]) {
       psu.scene.rotation.y = angle
-      for (const i of cpuPcieCenters.keys()) {
+      for (const i of shared.keys()) {
         psu.node('SLOT_psu.cpuPcie' + (i + 1)).add(plug.scene)
         const outlet = plug.node('CABLE_epsPsu.out')
         expect(outletReach(outlet, via, spec.lengthM)).toBeGreaterThan(hole.distanceTo(end))
@@ -1679,7 +1692,7 @@ it('EPS 从下仓穿过托盘背面到板顶靠机尾的实际开口，750 mm �
     }
     // With the shroud bend omitted the span from the flipped PSU crosses the mounted PCB.
     psu.scene.rotation.y = Math.PI
-    psu.node('SLOT_psu.cpuPcie5').add(plug.scene)
+    psu.node('SLOT_psu.cpuPcie' + shared.length).add(plug.scene)
     const direct = [worldPoint(plug.node('CABLE_epsPsu.out')), hole, end].map(p => p.toArray())
     const [throughBoard] = routedCurves(direct, spec)
     expect(cableIntersections(throughBoard, spec.radiusM, [board.node('ATX PCB') as Mesh])).not.toHaveLength(0)
@@ -1702,7 +1715,7 @@ it('九柱的支承面、实钻孔的圆心和八颗螺丝在落平姿态对齐'
     const slot = chassis.node('SLOT_case.hole.' + hole), base = worldPoint(slot)
     const drawingPoint = tray.localToWorld(new Vector3((x-122)/1000, 0, (row-152.5)/1000))
     expect(Math.hypot(drawingPoint.x-base.x, drawingPoint.z-base.z), hole).toBeLessThanOrEqual(.0002)
-    expect(slot.parent).toBe(chassis.node('PART_ROOT'))
+    expect(slot.parent).toBe(chassis.node('PIVOT_case.storageStand'))
     expect(new Vector3(0, 1, 0).transformDirection(slot.matrixWorld).y).toBeCloseTo(1, 6)
     // Measure the hole wall itself. A missing hole or an off-centre rim fails.
     const rim = new Box3()
@@ -1749,7 +1762,7 @@ it('microATX 三个额外孔的安装面、孔轴与板下标记符合落平的�
   for (const [hole, [x, row]] of Object.entries(nominal)) {
     const slot = chassis.node('SLOT_case.hole.' + hole)
     expect(slot, hole).toBeDefined()
-    expect(slot.parent).toBe(chassis.node('PART_ROOT'))
+    expect(slot.parent).toBe(chassis.node('PIVOT_case.storageStand'))
     const base = worldPoint(slot)
     expect(up.clone().transformDirection(slot.matrixWorld).distanceTo(up), hole).toBeLessThan(1e-6)
     expect((base.x - pcbBounds.min.x) * 1000, hole).toBeCloseTo(x, 2)
@@ -2281,15 +2294,17 @@ it.each(boardCableEnds.flatMap(end => ['hanging', 'connected'].map(pose => ({ ..
 })
 
 const psuCableMounts = ['bench.psuDesk', 'case.psu'].flatMap(slot => ([0, 180] as const).map(rotation => ({ slot, rotation })))
-it.each(psuCableMounts)('$slot 旋转 $rotation° 的 EPS 电源端和五个 CPU / PCIe 座在六种机箱取景下均可见', async ({ slot, rotation }) => {
-  const state = demoState(am5Content, { base: 's.epsPsu', actions: [put('psu', slot, rotation)] })
-  const { scene, node } = await loadBuild(state)
-  const part = am5Content.parts.find(p => p.id === 'epsPsu')!, plug = await loadModel(part.model)
-  const cpu = am5Content.parts.find(p => p.id === 'epsCpu')!, loose = await loadModel(cpu.model)
+const psuPickingMounts = psuCableMounts.flatMap(mount => Object.values(powerSupplies).map(psu => ({ ...mount, psu: psu.id })))
+it.each(psuPickingMounts)('$psu 在 $slot 旋转 $rotation° 的 EPS 头和所有 CPU / PCIe 口在六种机箱取景下可见', async ({ slot, rotation, psu }) => {
+  const content = buildContent({ psu, gpu: 'dual5060ti' })
+  const state = demoState(content, { base: 's.epsPsu', actions: [put('psu', slot, rotation)] })
+  const { scene, node } = await loadBuild(state, content)
+  const part = content.parts.find(p => p.id === 'epsPsu')!, plug = await loadModel(part.model)
+  const cpu = content.parts.find(p => p.id === 'epsCpu')!, loose = await loadModel(cpu.model)
   const tether = cpu.tether!, outlet = plug.node(tether.node), hanging = new Group()
   outlet.add(hanging)
   hanging.add(loose.scene)
-  const step = am5Content.steps.find(s => s.id === 's.epsPsu')
+  const step = content.steps.find(s => s.id === 's.epsPsu')
   const area = psuWorkArea({ build: state, step })
   expect(psuWorkArea({ build: state, draggedPart: part })).toBe(area)
   const housing = node('psu', 'Modular panel.Black connector housing')
@@ -2297,8 +2312,8 @@ it.each(psuCableMounts)('$slot 旋转 $rotation° 的 EPS 电源端和五个 CPU
   scene.traverseVisible(n => { if (n instanceof Mesh) meshes.push(n) })
   const fitted = [...meshes]
   plug.scene.traverseVisible(n => { if (n instanceof Mesh) fitted.push(n) })
-  for (const i of cpuPcieCenters.keys()) {
-    const socket = node('psu', 'SLOT_psu.cpuPcie' + (i + 1))
+  for (const port of content.slots.filter(slot => slot.id.startsWith('psu.cpuPcie'))) {
+    const socket = node('psu', 'SLOT_' + port.id)
     socket.add(plug.scene)
     const desk = slot === 'bench.psuDesk'
     setHangingPose(hanging, outlet, tether.lengthMm / 1000, restOffset(tether, 'outlet', 0),
@@ -2308,7 +2323,7 @@ it.each(psuCableMounts)('$slot 旋转 $rotation° 的 EPS 电源端和五个 CPU
     for (const [width, height] of benchCanvases) {
       const camera = framedCamera(width, height, true, 'case', undefined, false, area)
       const label = socket.userData.name + ' ' + width + '×' + height
-      // All five receptors share a mesh. The centre web at this slot's mouth must be the first hit.
+      // The receptors share a mesh. The centre web at this slot's mouth must be the first hit.
       const point = worldPoint(socket)
       expectInFrame(new Box3(point, point), camera, label)
       const ndc = point.clone().project(camera), ray = new Raycaster()
@@ -2399,12 +2414,12 @@ it('显卡、两片 PCI 挡片与 PCIEX16_1 导出装配和拾取节点', async 
   expect(powerFromBracket).toBeLessThanOrEqual(.170)
   expect(worldPoint(power).y).toBeGreaterThan(envelope.max.y - .012)
   expect(cover.node('HANDLE_pciCover.body').parent).toBe(cover.node('PART_ROOT'))
-  const covers = chassis.node('PCI covers'), second = worldPoint(chassis.node('SLOT_case.pci2'))
+  const covers = [chassis.node('PCI covers'), chassis.node('PIVOT_case.cover4')], second = worldPoint(chassis.node('SLOT_case.pci2'))
   const pitch = worldPoint(chassis.node('SLOT_case.pci3')).z - second.z
   expect(pitch).toBeCloseTo(.02032, 6)
   for (let index = 1; index <= 7; index++) {
     const eye = second.clone().add(new Vector3(-.025, 0, (index - 2) * pitch))
-    const hit = new Raycaster(eye, new Vector3(1, 0, 0), 0, .03).intersectObject(covers)[0]
+    const hit = new Raycaster(eye, new Vector3(1, 0, 0), 0, .03).intersectObjects(covers)[0]
     expect(!!hit, '保留固定挡片 ' + index).toBe(index !== 2 && index !== 3)
   }
   const latch = board.node('PIVOT_mb.pcieLatch')
@@ -2492,12 +2507,15 @@ function checkGpuPicking(build: Awaited<ReturnType<typeof loadBuild>>, handles: 
   return views
 }
 
-it.each(['gpu.push', 'gpu.lift'])('显卡拾取：%s 两侧抓取区在六种主板取景中可点，行程至少 24 px', async action => {
+const gpuGrips = ['gpu.push', 'gpu.lift'].flatMap(action =>
+  (['dual5060ti', 'pulse9060xt'] as const).map(gpu => ({ action, gpu })))
+it.each(gpuGrips)('$gpu 的 $action 双侧抓取面在六种画幅可用，行程至少 24 px', async ({ action, gpu }) => {
+  const content = buildContent({ gpu, psu: 'rm850x' })
   const state = action === 'gpu.push'
-    ? demoState(am5Content, { base: 's.gpuSeat', actions: [put('gpu', gpuSlot)] })
-    : demoState(am5Content, { base: 's.gpuScrews', actions: [doAction('pcieLatch.open')] })
-  const build = await loadBuild(state)
-  const stages = am5Content.gestures.filter(s => s.action === action && evalCond(s.when, state))
+    ? demoState(content, { base: 's.gpuSeat', actions: [put('gpu', gpuSlot)] })
+    : demoState(content, { base: 's.gpuScrews', actions: [doAction('pcieLatch.open')] })
+  const build = await loadBuild(state, content)
+  const stages = content.gestures.filter(s => s.action === action && evalCond(s.when, state))
   expect(stages.map(s => s.handle).sort()).toEqual(['HANDLE_gpu.gripN', 'HANDLE_gpu.gripS'])
   const handles = stages.map(s => build.node('gpu', s.handle) as Mesh)
   const views = checkGpuPicking(build, handles, 'board')
@@ -3053,4 +3071,23 @@ it('装回侧板后，机箱取景从正面看两枚松开的手拧螺丝，顺�
       expect(normal.dot(camera.position.clone().sub(worldPoint(handle))), id).toBeGreaterThan(0)
     }
   }
+})
+
+it('PULSE 导出网格的尺寸和双 HDMI 定位符合正投影图', async () => {
+  const gpu = await loadModel('gpu_pulse9060xt')
+  const shroud = worldBox(gpu.node('Dual fan shroud'))
+  const back = worldBox(gpu.node('Flow-through backplate'))
+  const fingers = worldBox(gpu.node('PCIe gold fingers'))
+  const primary = gpu.node('SLOT_gpu.hdmi'), secondary = gpu.node('SLOT_gpu.hdmi2')
+  for (const [port, height] of [[primary, .022], [secondary, .053]] as const) {
+    expect(port.parent).toBe(gpu.node('PIVOT_gpu.seat'))
+    expect(worldPoint(port).toArray()).toEqual([-.094, height, .009].map(n => expect.closeTo(n, 6)))
+    expect(new Vector3(0, 1, 0).transformDirection(port.matrixWorld).x).toBeCloseTo(-1, 6)
+  }
+  expect(shroud.max.x - worldPoint(primary).x).toBeCloseTo(.240, 5)
+  expect(shroud.max.y - shroud.min.y).toBeCloseTo(.11125, 5)
+  expect(shroud.max.y).toBeCloseTo(.124, 5)
+  expect(fingers.min.y).toBeLessThan(.0005)
+  const casing = worldBox(gpu.node('Cooler face.Raised charcoal mouldings'))
+  expect(casing.max.z - back.min.z).toBeCloseTo(.04608, 5)
 })

@@ -1,4 +1,4 @@
-import { motherboardScrewsShot, psuTransferShot, frameScrewsShot, glassRearShot, m2FlippedShot, m2LatchShot, m2ScrewsShot, boardTransferShot, glassTransferShot } from './shots'
+import { motherboardScrewsShot, psuTransferShot, frameScrewsShot, glassRearShot, glassScrewsShot, m2FlippedShot, m2LatchShot, m2ScrewsShot, boardTransferShot, glassTransferShot } from './shots'
 import { guide, supportGuide } from './board-rework'
 import { firstBootSteps } from './power'
 import { clearCpuFan, fanSteps } from './fans'
@@ -43,8 +43,8 @@ export const withdrawForCable: NonNullable<StepDef['guidedSolution']> = [
 // A seated card with its PSU cable missing needs the same repair whichever part is unplugged or loosened first.
 const pcieRepair = all(cardSeated, { not: { placed: 'pciePsu' } })
 
-function modularGuide(part: string, preferred: string) {
-  return [...withdrawForCable, ...[preferred, ...modularSockets.filter(id => id !== preferred)].map(slot =>
+export function modularGuide(part: string, preferred: string, sockets = modularSockets) {
+  return [...withdrawForCable, ...[preferred, ...sockets.filter(id => id !== preferred)].map(slot =>
     guide(all(not(psuInserted), not({ occupied: slot })), put(part, slot), 'case'))]
 }
 
@@ -153,7 +153,7 @@ function glassTurns(tighten: boolean) {
 const openGlass = [
   { when: isSet(glassPhase.closed), action: doAction('case.glass.slide') },
   { when: { not: isSet(glassPhase.tilted) }, action: doAction('case.glass.tilt') },
-  { when: glassOnCase, action: put('glassPanel', 'bench.glassDesk') },
+  { when: glassOnCase, action: put('glassPanel', 'bench.glassDesk'), shot: { ...glassTransferShot, when: undefined } },
 ]
 const closeGlass = [
   { when: glassParked, action: put('glassPanel', 'case.side') },
@@ -291,7 +291,7 @@ export const steps: StepDef[] = [
   ...coolerSteps,
   {
     // After the clips, connect the fan on the desk or open the glass first for an in-case repair.
-    id: 's.casePanelScrews', shot: glassRearShot, title: '拧松玻璃侧板的两枚手拧螺丝', framing: 'case', turn: -1, after: ['s.coolerClips'],
+    id: 's.casePanelScrews', shot: glassScrewsShot, title: '拧松玻璃侧板的两枚手拧螺丝', framing: 'case', turn: -1, after: ['s.coolerClips'],
     body: '断电后，将机箱放稳，玻璃侧板朝上。托住玻璃，用手逆时针拧松机尾的两枚手拧螺丝。它们完全松开后仍留在侧板上。',
     done: any(boardInCase, thumbsLoose), guidedSolution: glassTurns(false), solution: glassTurns(false).map(row => row.action), sources: panelRefs,
   },
@@ -342,7 +342,7 @@ export const steps: StepDef[] = [
   {
     id: 's.pciePsu', title: '在桌上把 PCIe 显卡线插进电源 CPU / PCIe 区', framing: 'case',
     certainty: 'hint', after: ['s.atx24Psu'], orderedGuidance: true, deferWhen: psuInserted, rework: ['case.psu.pull'], access: boardGlassBlock,
-    body: '保持市电线拔下。取 RM850x 随附的 PCIe 显卡线，将一体 8 针端的夹扣对准 CPU / PCIe 区任一空座的凸缘，握住外壳压到底。6+2 端留给显卡。',
+    body: '保持市电线拔下。取这台电源随附的 PCIe 显卡线，将一体 8 针端的夹扣对准 CPU / PCIe 区任一空座的凸缘，握住外壳压到底。6+2 端留给显卡。',
     guidedSolution: modularGuide('pciePsu', 'psu.cpuPcie2'),
     done: { placed: 'pciePsu' }, solution: [put('pciePsu', 'psu.cpuPcie2')],
     sources: [...pcieRefs, { id: 'phanteks.ampgh', note: 'Step 01，桌上预接线材的建议' }, ...psuRefs],

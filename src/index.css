@@ -140,3 +140,13 @@ body { margin: 0; color: #203536; font-family: system-ui, sans-serif; }
   .scene { margin-top: 6.6rem; }
   .notice { top: 6.75rem; }
 }
+
+.top-bar .build-dialog { box-sizing: border-box; width: min(28rem, 90vw); max-width: 90vw; }
+.build-dialog dl { margin: .8rem 0 1.1rem; }
+.build-dialog dl div { display: grid; grid-template-columns: 3.5em 1fr; gap: .5rem; padding-block: .4rem; border-bottom: 1px solid #dae4df; }
+.build-dialog dd { margin: 0; text-align: right; }
+.build-dialog label { display: flex; align-items: center; min-height: 44px; font-weight: 600; }
+.build-dialog input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 0 0 .5rem; border: 1px solid #b6c5c1; padding: .4rem; }
+.build-dialog small { margin-inline: .4rem; }
+.build-dialog-actions { margin-top: 1rem; padding-top: .6rem; border-top: 1px solid #dae4df; display: flex; gap: 1rem; justify-content: space-between; align-items: center; }
+.build-dialog-actions a { display: inline-flex; align-items: center; min-height: 44px; color: #245e56; }

@@ -1,10 +1,11 @@
+import { LiquidHoses } from './LiquidHoses'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type Dispatch, type SetStateAction } from 'react'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, events, useFrame, useThree, type RootStore } from '@react-three/fiber'
 import type { AppState } from '../app/store'
 import type { BuildState, Content, FramingKind, StepDef, StepShot, Vec3 } from '../engine/types'
-import { modelPlacement } from '../content/am5/power'
-import { targetPoses } from '../engine/poses'
+import { guidedStep } from '../engine/guide'
+import { modelPlacement, targetPoses } from '../engine/poses'
 import { showAirflowArrow } from './airflow-arrow'
 import { PartModel } from './PartModel'
 import { useStore } from 'zustand'
@@ -22,7 +23,7 @@ import { guideModelUrls } from './guide-models'
 import { modelUrl } from './model-url'
 import { AdaptiveResolution } from './AdaptiveResolution'
 import { StudioLight } from './StudioLight'
-import { benchCamera, benchZoom, cableDetail, chooseFraming, createFramingMotion, dragCloseUp, frameFor, initialOrbitTarget, MAX_POLAR, towerFraming, psuWorkArea, viewingRearFanMount, powerView, stepShot, resolveShot, type Framing, type HdmiTarget, type RearFocus, type PsuWorkArea } from './bench-camera'
+import { benchCamera, benchZoom, cableDetail, chooseFraming, createFramingMotion, dragCloseUp, frameFor, initialOrbitTarget, isHdmiPort, MAX_POLAR, towerFraming, psuWorkArea, viewingRearFanMount, powerView, stepShot, resolveShot, type Framing, type HdmiTarget, type RearFocus, type PsuWorkArea } from './bench-camera'
 import { WalkthroughProbe } from '../debug/WalkthroughProbe'
 import { FramingToggle } from '../ui/FramingToggle'
 
@@ -140,8 +141,10 @@ export function BenchOrbit({ enabled, toolHeld, preserveDirection, kind, cameraR
     if (psuArea === 'deskSockets' && guidedPort && !port) return
     const power = port ? { subject: port.getWorldPosition(origin).toArray() } : powerView(kind, rearFocus, sockets)
     let span = 0, currentFraming = framing
-    if (kind === 'detail') {
-      if (!detail) return
+    // Free inspection can stay on the socket after the cable has snapped in.
+    // Its authored lens still has an anchor even after the pending cable cue clears.
+    if (kind === 'detail' && !detail && !shot?.lens) return
+    if (kind === 'detail' && detail) {
       // Keep the resting cable and lens through pickup, including a canvas resize.
       if (enabled || measuredDetail.current?.source !== detail.source || measuredDetail.current.target !== detail.target) {
         const head = sockets.get(detail.source), socket = sockets.get(detail.target)
@@ -158,7 +161,7 @@ export function BenchOrbit({ enabled, toolHeld, preserveDirection, kind, cameraR
     else origin.set(0, 0, 0)
     const now = performance.now()
     if (lastShot.current !== (shot && workShot) || lastFraming.current !== currentFraming || !lastOrigin.equals(origin) || lastSpan.current !== span || lastView.current.focus !== power.focus || lastView.current.azimuth !== power.azimuth) {
-      const frame = currentFraming(origin.toArray(), power, shot, kind === 'detail' ? endpoints : undefined)
+      const frame = currentFraming(origin.toArray(), power, shot, kind === 'detail' && detail ? endpoints : undefined)
       lastShot.current = shot && workShot
       lastSpan.current = span
       lastView.current = power
@@ -175,6 +178,10 @@ export function BenchOrbit({ enabled, toolHeld, preserveDirection, kind, cameraR
       lastDistance.current = frame.distance
     }
     moving.current = transition.advance(now)
+    // OrbitControls updates after this callback. Keep the preceding low view in
+    // range while lifting away from a downward-facing drive socket.
+    const controls = orbit.current!
+    controls.maxPolarAngle = Math.max(MAX_POLAR, shot?.lens?.polar ?? 0, moving.current ? controls.getPolarAngle() : 0)
     if (cameraReadyRef) cameraReadyRef.current = !moving.current
     if (moving.current) invalidate()
   }, -2)
@@ -217,19 +224,27 @@ export function Workbench({ drag: suppliedDrag, step, revision, repairRevision, 
   const renderedGuide = useRef(guidance)
   useLayoutEffect(() => { renderedGuide.current = guidance }, [guidance])
   const getRenderedGuide = useCallback(() => renderedGuide.current, [])
-  const detail = useMemo(() => cableDetail(props.content, props.build, idleGuide), [props.content, props.build, idleGuide])
-  const input = { content: props.content, build: props.build, draggedPart, step, detail: detail ?? null }
+  // Free play can inspect a mounting position without changing the build or turning on the guide.
+  const [inspectionId, inspect] = useState('')
+  const inspection = props.guideOn === false && props.content.steps.find(row => row.id === inspectionId)
+  const viewStep = useMemo(() => step ?? (inspection ? guidedStep(inspection, props.build) : null),
+    [step, inspection, props.build])
+  const viewGuide = useMemo(() => inspection ? stepGuidance(props.content, props.build, viewStep) : idleGuide,
+    [inspection, props.content, props.build, viewStep, idleGuide])
+  const detail = useMemo(() => cableDetail(props.content, props.build, viewGuide), [props.content, props.build, viewGuide])
+  const input = { content: props.content, build: props.build, draggedPart, step: viewStep, detail: detail ?? null }
   const carryingHead = draggedPart?.id === 'acPlug' || draggedPart?.id === 'hdmiPlug'
-  const seatCue = idleGuide.cues.find(c => c.role === 'target')?.node
-  const guidedPort = idleGuide.trayPart && (!draggedPart || idleGuide.trayPart === draggedPart.id) && seatCue && 'slot' in seatCue ? seatCue.slot : undefined
+  const seatCue = viewGuide.cues.find(c => c.role === 'target')?.node
+  const guidedPort = viewGuide.trayPart && (!draggedPart || viewGuide.trayPart === draggedPart.id) && seatCue && 'slot' in seatCue ? seatCue.slot : undefined
   const idleFrame = chooseFraming({ ...input, draggedPart: undefined })
   const automatic = draggedPart ? chooseFraming(input) : idleFrame
   // A cable pickup or a drag out of the power overview only temporarily changes the view.
   const selectionFrame = carryingHead || idleFrame === 'power' ? idleFrame : automatic
-  const stepId = step?.id
-  const guidedAction = step?.solution[0]
-  const guidingGpu = guidedAction?.type === 'do' && guidedAction.action === 'display.toGpu'
-  const guideFocus: RearFocus = guidingGpu ? 'outputs' : 'psu.ac'
+  const stepId = viewStep?.id
+  const guidedAction = viewStep?.solution[0]
+  const target = guidedAction?.type === 'do' ? props.content.actions.find(a => a.id === guidedAction.action)?.cableHead?.target : undefined
+  const guidedHdmi = isHdmiPort(target) ? target : undefined
+  const guideFocus: RearFocus = guidedHdmi ? 'outputs' : 'psu.ac'
   const powered = !!props.build.flags['power.on']
   const context = { stepId, selectionFrame, repairRevision, guideFocus, powered }
   const [selection, setSelection] = useState<typeof context & {
@@ -245,7 +260,7 @@ export function Workbench({ drag: suppliedDrag, step, revision, repairRevision, 
     const previousView = selection.view ?? selection.selectionFrame
     // A port drop can request a close-up in the batch that ends the guide.
     // An assisted repair can finish in the automatic rear inspection as well.
-    const keepPower = !step && selectionFrame === 'power' && (previousView === 'powerRear' ||
+    const keepPower = !viewStep && selectionFrame === 'power' && (previousView === 'powerRear' ||
       (!selection.stepId && selection.view?.startsWith('power')))
     if (keepPower) {
       setSelection({ ...selection, ...context, pinned, view: previousView, focus: selection.focus ?? selection.guideFocus })
@@ -255,26 +270,27 @@ export function Workbench({ drag: suppliedDrag, step, revision, repairRevision, 
   }
   const manual = selection.pinned?.kind ?? selection.view
   const kind = manual ? chooseFraming({ ...input, manual }) : automatic
-  const useStepShot = !selection.pinned && (!manual || manual === step?.shot?.kind)
-  const workShot = useStepShot ? stepShot(props.build, step, draggedPart, props.content) : undefined
+  const useStepShot = !selection.pinned && (!manual || manual === viewStep?.shot?.kind)
+  const workShot = useStepShot ? stepShot(props.build, viewStep, draggedPart, props.content) : undefined
   const frameInput = selection.pinned && !dragCloseUp(props.build, draggedPart) ? { ...input, draggedPart: undefined } : input
   const towerOut = towerFraming(parts, props.build.placements, frameInput.draggedPart?.id)
   // Automatic port focus is temporary while a manually framed step is active.
   const focus = selection.pinned && !carryingHead ? selection.pinned.focus : selection.focus
   const rearFocus = focus ?? guideFocus
-  const seat = modelPlacement(props.build, rearFocus)?.slot
-  const cameraFocus = seat === 'psu.ac' || seat === 'gpu.hdmi' || seat === 'mb.hdmi' ? seat : rearFocus
+  const seat = modelPlacement(props.content, props.build, rearFocus)?.slot
+  const cameraFocus = seat === 'psu.ac' || isHdmiPort(seat) ? seat : rearFocus
   const onFrame = useCallback((view: FramingKind, focus?: RearFocus) => {
     setSelection(previous => ({ ...previous, view, focus }))
   }, [])
   const selectFrame = useCallback((view: FramingKind, focus?: RearFocus) => {
+    if (inspectionId) inspect('')
     // Remember the destination while the user frames the loose head to pick it up.
     setSelection(previous => ({
       ...previous, view, focus, pinned: stepId ? { kind: view, focus } : undefined,
-      hdmiTarget: focus === 'mb.hdmi' || focus === 'gpu.hdmi' || focus === 'outputs' ? focus : previous.hdmiTarget,
+      hdmiTarget: isHdmiPort(focus) || focus === 'outputs' ? focus : previous.hdmiTarget,
     }))
-  }, [stepId])
-  const hdmiTarget = selection.hdmiTarget ?? (guidingGpu ? 'gpu.hdmi' : 'outputs')
+  }, [stepId, inspectionId, inspect])
+  const hdmiTarget = selection.hdmiTarget ?? guidedHdmi ?? 'outputs'
   const toolHeld = !!draggedPart && props.content.gestures.some(stage => stage.tool?.part === draggedPart.id)
   const airflowVisible = showAirflowArrow(props.content, props.build, kind, draggedPart?.id, step?.id)
   const powerContext = !!props.content.power && automatic.startsWith('power')
@@ -301,6 +317,7 @@ export function Workbench({ drag: suppliedDrag, step, revision, repairRevision, 
           rearFanMount={viewingRearFanMount({ ...frameInput, manual })} boardSlot={props.build.placements.motherboard?.slot}
           glassMounted={props.build.placements.glassPanel?.slot === 'case.side'} sockets={sockets} />
       </GestureController>
+      <LiquidHoses routes={routes} />
       <StudioLight />
       {guidance.cues.length > 0 && <StepCues poseRevision={poseRevision} placements={props.build.placements}
         models={drag.getState().models} layer={cueLayer} cues={guidance.cues} sockets={sockets} />}
@@ -312,7 +329,8 @@ export function Workbench({ drag: suppliedDrag, step, revision, repairRevision, 
     </Canvas>
     <ModelLoading urls={urls} first={firstUrls} />
     <CueLayer layer={cueLayer} cues={guidance.cues} />
-    <FramingToggle value={kind} focus={rearFocus} onChange={selectFrame} />
+    <FramingToggle inspection={props.guideOn === false ? { id: inspectionId, steps: props.content.steps, change: inspect } : undefined}
+      value={kind} focus={rearFocus} secondGpuHdmi={props.content.slots.some(s => s.id === 'gpu.hdmi2')} onChange={selectFrame} />
     <output className="gesture-hint" ref={hint} hidden />
   </>
 }

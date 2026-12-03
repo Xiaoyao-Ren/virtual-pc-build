@@ -426,7 +426,7 @@ def check_case():
         report('seated -1 mm', 'pcb/'+hole, sum(len(pcb.overlap(tree)) for tree in group))
 
 
-def check_board_power(cable):
+def check_board_power(cable, psu_model):
     """Seat each GLB in its production slot, then move the board plug half a pitch into a wall."""
     reset_scene()
     import_part('case_north', None)
@@ -437,7 +437,7 @@ def check_board_power(cable):
         psu_heads = [('SLOT_psu.mb18', 'atx24_psu_18'), ('SLOT_psu.mb10', 'atx24_psu_10')]
     else:
         board_model, board_slot = 'eps_cpu_4p4', 'SLOT_mb.atx12v1'
-        psu_heads = [(f'SLOT_psu.cpuPcie{i}', 'eps_psu_8pin') for i in range(1, 6)]
+        psu_heads = [(f'SLOT_psu.cpuPcie{i}', 'eps_psu_8pin') for i in range(1, 7 if psu_model == 'psu_rm1000x' else 6)]
 
     def meshes(part):
         result = {obj for obj in part.children_recursive if obj.type == 'MESH'}
@@ -467,7 +467,7 @@ def check_board_power(cable):
             count = sum(len(a.overlap(b)) for a in moving for b in trees)
             print(json.dumps(dict(pose=pose, pair=cable+'/'+name, overlaps=count)), flush=True)
 
-    psu = import_part('psu_rm850x', None)
+    psu = import_part(psu_model, None)
     bpy.context.view_layer.update()
     panel = [world_bvh(obj) for obj in meshes(psu)]
     for slot, model in psu_heads:
@@ -490,14 +490,14 @@ def report_contact(pose, pair, moving, fixed):
     print(json.dumps(dict(pose=pose, pair=pair, overlaps=count)), flush=True)
 
 
-def check_power_on():
+def check_power_on(gpu_model, psu_model):
     """Use the shipped mating frames, including the rear sheet, shroud and adapter."""
     reset_scene()
     n = bpy.data.objects
     chassis = import_part('case_north', None)
     import_part('motherboard_am5_atx', n['SLOT_case.tray'])
-    import_part('gpu_dual5060ti', n['SLOT_mb.pcie16_1'])
-    psu = import_part('psu_rm850x', n['SLOT_case.psu'])
+    import_part(gpu_model, n['SLOT_mb.pcie16_1'])
+    psu = import_part(psu_model, n['SLOT_case.psu'])
     import_part('psu_bracket', n['SLOT_psu.bracket'])
     import_part('psu_screws', n['SLOT_psu.screws'])
     # Each frame keeps its neutral location. Cache the fixed geometry before
@@ -526,6 +526,8 @@ def check_power_on():
         ports = [('psu.ac', 'ac_plug_c13')]
         if not flip:
             ports += [('gpu.hdmi', 'hdmi_plug'), ('mb.hdmi', 'hdmi_plug')]
+            if 'SLOT_gpu.hdmi2' in n:
+                ports.append(('gpu.hdmi2', 'hdmi_plug'))
         for port, model in ports:
             plug = import_part(model, n['SLOT_'+port])
             bpy.context.view_layer.update()
@@ -574,14 +576,14 @@ def check_front_panel():
     report_contact('seated', 'adjacent plugs', installed['panel.pled'], installed['panel.pwr'])
 
 
-def check_front_park(samples):
+def check_front_park(samples, gpu_model, psu_model):
     reset_scene()
     n = bpy.data.objects
     case = import_part('case_north', None)
     bpy.context.view_layer.update()
     walls = solid_trees(case)
     glass = import_part('case_glass_panel', n['SLOT_case.side'])
-    psu = import_part('psu_rm850x', n['SLOT_case.psu'])
+    psu = import_part(psu_model, n['SLOT_case.psu'])
     import_part('psu_bracket', n['SLOT_psu.bracket'])
     import_part('psu_screws', n['SLOT_psu.screws'])
     bpy.context.view_layer.update()
@@ -619,7 +621,7 @@ def check_front_park(samples):
         carrier.rotation_euler.y = -radians(tilt)
         bpy.context.view_layer.update()
         report_contact('parked', pose+' board', heads, solid_trees(board))
-    card = import_part('gpu_dual5060ti', n['SLOT_mb.pcie16_1'])
+    card = import_part(gpu_model, n['SLOT_mb.pcie16_1'])
     seat = n['PIVOT_gpu.seat']
     for i in range(21):
         seat.location.z = seat['raisedMm']*(1-i/20)/1000
@@ -640,13 +642,54 @@ def check_front_fans():
             report_contact(pose, slot, solid_trees(plug), fixed)
 
 
-def check_pcie_power():
+def check_native_power():
+    """Check both ends against every real surface, including the angled FE top cover."""
+    for name, slot, end in [('gpu_rtx5090_fe', 'gpu.12v2x6', 'gpu'),
+                            ('psu_rm1000x', 'psu.12v2x6', 'psu')]:
+        reset_scene()
+        host = import_part(name, None)
+        bpy.context.view_layer.update()
+        walls = solid_trees(host)
+        plug = import_part('pcie5_native_'+end, bpy.data.objects['SLOT_'+slot])
+        # 10 µm separates the intentionally flush shoulder and rim for the surface test.
+        for pose, x, z in [('mouth', 0, .003), ('seated', 0, .00001), ('offset key', .001, .00001)]:
+            plug.location.x, plug.location.z = x, z
+            bpy.context.view_layer.update()
+            report_contact(pose, end+'/12V-2x6', solid_trees(plug), walls)
+
+
+def check_fe_slot():
+    """Front frame and two drilled ears must clear the adjacent fixed covers and Z790 board."""
+    reset_scene()
+    n = bpy.data.objects
+    case = import_part('case_north_xl', None)
+    board = import_part('motherboard_z790_atx', n['SLOT_case.tray'])
+    bpy.context.view_layer.update()
+    # Remember the unpopulated hardware before the inserted card becomes its descendant.
+    case_meshes = [m for m in case.children_recursive if m.type == 'MESH' and m not in board.children_recursive]
+    board_meshes = [m for m in board.children_recursive if m.type == 'MESH' and not m.name.startswith('HANDLE_mb.grip')]
+    card = import_part('gpu_rtx5090_fe', n['SLOT_mb.pcie16_1'])
+    latch = n['PIVOT_mb.pcieLatch']
+    screws = [n['PIVOT_case.pciScrew'+str(i)] for i in (2,3)]
+    home = [s.location.z for s in screws]
+    for pose, h in [('raised', 10), ('entering', 3), ('seated', 0)]:
+        n['PIVOT_gpu.seat'].location.z = h/1000
+        latch.rotation_euler.y = -radians(latch['openDeg'] if h else latch['closedDeg'])
+        for screw, z in zip(screws, home):
+            screw.location.z = z + (screw['parkedMm']/1000 if h else 0)
+        bpy.context.view_layer.update()
+        moving = solid_trees(card)
+        for label, fixed in [('North XL', case_meshes), ('Z790', board_meshes)]:
+            report_contact(pose, 'FE/'+label, moving, [world_bvh(m) for m in fixed])
+
+
+def check_pcie_power(gpu_model):
     """Compare actual keyed walls at identical plug-to-socket transforms."""
     reset_scene()
     n = bpy.data.objects
     import_part('case_north', None)
     import_part('motherboard_am5_atx', n['SLOT_case.tray'])
-    gpu = import_part('gpu_dual5060ti', n['SLOT_mb.pcie16_1'])
+    gpu = import_part(gpu_model, n['SLOT_mb.pcie16_1'])
     glass = import_part('case_glass_panel', n['SLOT_case.side'])
     bpy.context.view_layer.update()
 
@@ -692,7 +735,7 @@ def check_pcie_power():
     report('wrong key', 'pcie/EPS keys', pcie, eps_wall)
 
 
-def check_psu():
+def check_psu(psu_model):
     """Probe the fitted assembly against the rear sheet, shroud, A tray and seated board."""
     reset_scene()
     case = import_part('case_north', None)
@@ -705,7 +748,7 @@ def check_psu():
     shroud, tray = meshes(n['PSU shroud']), meshes(n['Drive tray A'])
     walls = meshes(case) - shroud - tray
     board = import_part('motherboard_am5_atx', n['SLOT_case.tray'])
-    psu = import_part('psu_rm850x', n['SLOT_case.psu'])
+    psu = import_part(psu_model, n['SLOT_case.psu'])
     housing = meshes(psu)
     bracket = import_part('psu_bracket', n['SLOT_psu.bracket'])
     screws = import_part('psu_screws', n['SLOT_psu.screws'])
@@ -743,7 +786,7 @@ def check_psu():
                                       overlaps=count)), flush=True)
 
 
-def check_gpu(samples):
+def check_gpu(samples, gpu_model):
     """Mate the shipped card to the seated board. Only the two removed covers are absent."""
     reset_scene()
     n = bpy.data.objects
@@ -774,7 +817,7 @@ def check_gpu(samples):
         groups[bank] = solids(import_part('dimm_ddr5', n['SLOT_mb.dimm.'+bank]))
     groups.update({'glass': solids(import_part('case_glass_panel', n['SLOT_case.side'])),
                    'shroud': shroud, 'chassis': chassis})
-    gpu = solids(import_part('gpu_dual5060ti', n['SLOT_mb.pcie16_1']))
+    gpu = solids(import_part(gpu_model, n['SLOT_mb.pcie16_1']))
     seat, latch = n['PIVOT_gpu.seat'], n['PIVOT_mb.pcieLatch']
     latch.rotation_mode = 'XYZ'
 
@@ -887,25 +930,34 @@ def surface_distance(left, right, trees):
 
 
 if __name__ == '__main__':
-    samples = json.loads(sys.argv[sys.argv.index('--') + 1]) if '--' in sys.argv else None
+    request = json.loads(sys.argv[sys.argv.index('--') + 1]) if '--' in sys.argv else {}
+    if isinstance(request, list):
+        request = {'samples': request}
+    samples = request.get('samples')
+    gpu_model = request.get('gpu', 'gpu_dual5060ti')
+    psu_model = request.get('psu', 'psu_rm850x')
     if sys.argv[-1] == 'dimm':
         check_dimm(samples)
     elif sys.argv[-1] == 'gpu':
-        check_gpu(samples)
+        check_gpu(samples, gpu_model)
     elif sys.argv[-1] == 'frontPanel':
         check_front_panel()
     elif sys.argv[-1] == 'frontPark':
-        check_front_park(samples)
+        check_front_park(samples, gpu_model, psu_model)
     elif sys.argv[-1] == 'frontFans':
         check_front_fans()
     elif sys.argv[-1] == 'powerOn':
-        check_power_on()
+        check_power_on(gpu_model, psu_model)
+    elif sys.argv[-1] == 'feSlot':
+        check_fe_slot()
+    elif sys.argv[-1] == 'nativePower':
+        check_native_power()
     elif sys.argv[-1] == 'pciePower':
-        check_pcie_power()
+        check_pcie_power(gpu_model)
     elif sys.argv[-1] == 'psu':
-        check_psu()
+        check_psu(psu_model)
     elif sys.argv[-1] in ('eps', 'atx24'):
-        check_board_power(sys.argv[-1])
+        check_board_power(sys.argv[-1], psu_model)
     elif sys.argv[-1] == 'case':
         check_case()
     elif sys.argv[-1] == 'cooler':

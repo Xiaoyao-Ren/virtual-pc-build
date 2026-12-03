@@ -11,7 +11,8 @@ function monitorScreen(c: Content, s: BuildState, outcome: PostOutcome): PostScr
   const display = c.postDisplay
   if (!display) return 'none'
   if (outcome === 'no-post') return 'no-signal'
-  if (!evalCond(display.connected, s) || !evalCond(display.signal, s)) return 'no-signal'
+  const integrated = c.bios?.integratedGraphics && display.integratedSignal && evalCond(display.integratedSignal, s)
+  if (!evalCond(display.connected, s) || (!evalCond(display.signal, s) && !integrated)) return 'no-signal'
   return evalCond(display.fanError, s) ? 'fan-error' : 'bios'
 }
 

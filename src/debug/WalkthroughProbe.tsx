@@ -1,12 +1,15 @@
+import type { Action, StepDef } from '../engine/types'
+import { measureManualAction } from './manual-measurements'
 import { useLayoutEffect } from 'react'
 import { useThree } from '@react-three/fiber'
 import { Mesh, MeshStandardMaterial, Raycaster, Vector2, Vector3, type Object3D } from 'three'
 import { modelBounds, projectScreen, projectHull } from '../scene/snap'
+import { frontSurface, screwFaceVisibility, visualMeshes } from '../scene/visible-surface'
 import { visibleBodyPixels } from '../scene/body-surface'
 import { inZone, type ScreenPoint } from '../scene/drop'
 import type { InteractiveSceneProps } from '../scene/Workbench'
 
-type Props = Pick<InteractiveSceneProps, 'content' | 'drag' | 'step' | 'guidance' | 'poses'> & { cameraReadyRef: { current: boolean }; pressedRef: { current: { part: string; node: string; handle?: string; count: number } | null } }
+type Props = Partial<Pick<InteractiveSceneProps, 'sockets' | 'getBuild'>> & Pick<InteractiveSceneProps, 'content' | 'drag' | 'step' | 'guidance' | 'poses'> & { cameraReadyRef: { current: boolean }; pressedRef: { current: { part: string; node: string; handle?: string; count: number } | null } }
 function visible(node: Object3D | null) {
   while (node) {
     if (!node.visible) return false
@@ -16,7 +19,7 @@ function visible(node: Object3D | null) {
 }
 
 // Expose detached measurements only. The driver cannot reach the scene, store or action dispatcher.
-export function WalkthroughProbe({ content, drag, step, guidance, poses, cameraReadyRef, pressedRef }: Props) {
+export function WalkthroughProbe({ content, drag, step, guidance, poses, sockets, getBuild, cameraReadyRef, pressedRef }: Props) {
   const { gl, camera, scene } = useThree()
   useLayoutEffect(() => {
     if (new URLSearchParams(location.search).get('e2e') !== '1') return
@@ -35,7 +38,7 @@ export function WalkthroughProbe({ content, drag, step, guidance, poses, cameraR
     function hit(x: number, y: number) {
       cast(x, y)
       const map = owners()
-      const first = ray.intersectObject(scene).find(({ object }) => visible(object) && (map.has(object) || object instanceof Mesh && object.renderOrder === 0))
+      const first = frontSurface(visualMeshes(scene), ray)
       if (!first) return null
       const names = [], assembly = new Set<string>()
       for (let obj: Object3D | null = first.object; obj; obj = obj.parent) {
@@ -44,6 +47,12 @@ export function WalkthroughProbe({ content, drag, step, guidance, poses, cameraR
         if (owner) assembly.add(owner)
       }
       return { part: map.get(first.object), names, assembly: [...assembly] }
+    }
+    function turnVisibility(part: string, handle: string, x: number, y: number, diagnostic = false) {
+      const root = [...(models.get(part)?.objects ?? [])].find(node => node.userData.name === handle)
+      if (!root) return diagnostic ? { visible: 0, blocked: ['未找到螺丝模型'] } : 0
+      const result = screwFaceVisibility(visualMeshes(root), visualMeshes(scene), (dx, dy) => { cast(x + dx, y + dy); return ray })
+      return diagnostic ? result : result.visible
     }
     function indicatedSlot() {
       const target = guidance.cues.find(c => c.role === 'target')?.node
@@ -86,10 +95,10 @@ export function WalkthroughProbe({ content, drag, step, guidance, poses, cameraR
     }
     // Build a screen-space mask of the visible part, including openings and foreground
     // hardware. The caller picks one sample before the independent pointer-down check.
-    function body(part: string) {
+    function body(part: string, manual = false) {
       const indicated = guidance.cues.some(c => c.role === 'source' && 'part' in c.node && c.node.part === part) ||
         guidance.arrows.some(a => a.stage.part === part)
-      if (!indicated) return []
+      if (!indicated && !manual) return []
       const model = models.get(part)
       if (!model) return []
       // Captive hardware parked on the bench is still in its host GLB but is visibly detached.
@@ -99,9 +108,13 @@ export function WalkthroughProbe({ content, drag, step, guidance, poses, cameraR
       }
       return visibleBodyPixels(model, scene, camera, gl.domElement.getBoundingClientRect(), attached)
     }
-    Object.defineProperty(window, '__bench', { value: Object.freeze({ snapshot, hit, body, inDropZone,
+    const manual = (action: Action, turn?: StepDef['turn']) => {
+      const build = getBuild?.()
+      return build && sockets && measureManualAction(action, turn, content, build, models, sockets, camera, gl.domElement)
+    }
+    Object.defineProperty(window, '__bench', { value: Object.freeze({ snapshot, hit, body, turnVisibility, inDropZone, manual, state: () => JSON.stringify(getBuild?.()),
       camera: () => ({ step: step?.id, orientation: camera.quaternion.toArray(), ready: cameraReadyRef.current }) }), configurable: true })
     return () => { Reflect.deleteProperty(window, '__bench') }
-  }, [camera, gl, scene, drag, step, guidance, cameraReadyRef, content, pressedRef, poses])
+  }, [camera, gl, scene, drag, step, guidance, cameraReadyRef, content, pressedRef, poses, sockets, getBuild])
   return null
 }

@@ -94,6 +94,15 @@ it('boots the complete build on the GPU, trains at DRAM once and runs the four L
   expect(monitor().getByText('BIOS')).toBeTruthy()
 })
 
+it('diagnoses the motherboard HDMI connection for a processor that requires a discrete card', () => {
+  const selected = { ...c, bios: { ...c.bios!, cpu: 'Intel Core i5-14400F', integratedGraphics: false } }
+  const state = demoState(selected, { base: 'complete', actions: ['display.toBoard', 'power.acIn', 'power.switchOn', 'power.button'].map(doAction) })
+  const store = createAppStore(selected, { state }, false)
+  render(<GuidePanel store={store} />)
+  expect(monitor().getByText('无信号')).toBeTruthy()
+  expect(screen.getByText(/i5-14400F 需要独立显卡输出/)).toBeTruthy()
+})
+
 it('keeps failed presses, retry and unplug available on an unfinished build with guidance off', () => {
   const store = setup(demoState(c, { base: 'initial', actions: [] }))
   command(press)
@@ -293,7 +302,7 @@ it('restores an already running shared build with the integrated GPU driving the
     ...['display.toBoard', 'power.acIn', 'power.switchOn', 'power.button'].map(doAction)] }))
   expect(screen.getByRole('heading', { name: '进入 BIOS' })).toBeTruthy()
   expect(monitor().getByText('BIOS')).toBeTruthy()
-  expect(screen.getByText(/主板 HDMI 使用 7700X 核显输出/)).toBeTruthy()
+  expect(screen.getByText(/主板 HDMI 使用 AMD Ryzen 7 7700X 核显输出/)).toBeTruthy()
   expect(screen.queryByText(training)).toBeNull()
   expect(lit()).toBeUndefined()
 })
@@ -323,7 +332,7 @@ it.each(['post.noAc', 'post.noCpu', 'post.noRam'])('keeps the monitor OSD free o
   expect(monitor().getByText('无信号')).toBeTruthy()
   expect(screen.queryByText(/取决于固件探测/)).toBeNull()
   expect(monitor().queryByText('主板显示输出依据')).toBeNull()
-  if (id === 'post.noRam') expect(screen.getByText('本次故障的风扇转态未模拟。')).toBeTruthy()
+  if (id === 'post.noRam') expect(screen.getByText('本次故障的风扇转动状态未模拟。')).toBeTruthy()
 })
 
 it('shows the board-port caveat only when checking ends with no signal', () => {

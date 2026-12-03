@@ -4,7 +4,7 @@ import { frontPanelParts, frontPanelSteps, wrongPair } from './frontpanel'
 import { all, any, bothClips, coolerManual, doAction, fanRefs, fanReversed, fanSeated, headerRefs, headerSlot, isTurn, not, put, removeCooler, springRefs,
   springsAt, technique, towerDesk, towerLiftHint, towerReversed, towerSeated, turns } from './cooler'
 import { atxHoles, boardInCase, boardScrew, extraHolesUnderBoard, screwHoles } from './case'
-import { cardSeated, connectGpuPower, loosenPciScrews, seatGpu, tightenPciScrews } from './gpu'
+import { cardSeated, connectGpuPower, gpuFanPaths, loosenPciScrews, seatGpu, tightenPciScrews } from './gpu'
 import { openCaseForRepair } from './case-access'
 import { psuThumbsTight } from './psu'
 import { moveDimm, steps, withdrawForCable } from './steps'
@@ -21,7 +21,10 @@ import { atxPreconnected, psuInserted } from './cables'
 import { boardHeaders, caseFanRepairs, caseFanUnpowered, lowerConnected, rearAirflowRefs, rearFixed, rearMounted, rearMountRefs, rearPowered, upperPowered } from './fans'
 
 // These conditions describe the fan supply paths. PostEffects gates rotation on the POST outcome.
+const fullGpuPower = all({ placed: 'pciePsu' }, { placed: 'pcieGpu', in: 'gpu.pcie8' }, isSet(twoSeated))
+const gpuReady = all(cardSeated, fullGpuPower)
 export const fanPowerPaths = {
+  ...gpuFanPaths(gpuReady, 2),
   'PIVOT_fan.rotor': all(bothClips, { placed: 'coolerFanPlug', in: boardHeaders }),
   'PIVOT_case.frontFanLower.rotor': lowerConnected,
   'PIVOT_case.frontFanUpper.rotor': upperPowered,
@@ -30,12 +33,11 @@ export const fanPowerPaths = {
 
 export const casePowerLight = all(isSet('power.on'), { placed: 'fpPled', in: 'mb.panel.pled', rotation: 0 })
 
-const fullGpuPower = all({ placed: 'pcieGpu', in: 'gpu.pcie8' }, isSet(twoSeated))
-const gpuReady = all(cardSeated, fullGpuPower)
 const cpuFanEmpty = not({ occupied: headerSlot('CPU_FAN') })
 export const postDisplay = {
   connected: any(isSet('display.gpu'), isSet('display.board')),
-  signal: any(all(isSet('display.gpu'), gpuReady), all(isSet('display.board'), not({ placed: 'gpu' }))),
+  signal: all(isSet('display.gpu'), gpuReady),
+  integratedSignal: all(isSet('display.board'), not({ placed: 'gpu' })),
   fanError: cpuFanEmpty,
   noSignalHint: { when: all(isSet('display.board'), { placed: 'gpu' }, not(gpuReady)), message: '独显未就绪。本次主板 HDMI 无信号。取决于固件探测，可能有画面。',
     sources: [{ id: 'asus.bios3281' }, { id: 'asus.biosList' }, { id: 'amd.7700x' }, { id: 'asus.multiDisplay' }] },
@@ -250,7 +252,7 @@ export const postRules: PostRuleDef[] = [
   { id: 'post.gpuNoPower', repairStep: powerCableRepair({ placed: 'pciePsu' }, 's.pciePsu', 's.pcieGpu'), when: all(cardSeated, not(fullGpuPower)), severity: 'fatal', outcome: 'no-display', certainty: 'hint',
     message: '显卡顶边的 8 针供电没有接满。接独显 HDMI 时，本次无信号。',
     explanation: '断电拔线。若只插入六针，按扣握壳拔出整头。两半并齐后整头插回，确认扣合。',
-    sources: [{ id: 'asus.dualSpec' }, { id: 'asus.gpuInstall', note: 'II，接好辅助供电' }, { id: 'asus.dualTop' }, { id: 'asus.gpuNoDisplay' }],
+    sources: [{ id: 'gpu.spec' }, { id: 'asus.gpuInstall', note: 'II，接好辅助供电' }, { id: 'gpu.powerPhoto' }, { id: 'asus.gpuNoDisplay' }],
     demo: fromComplete(remove('pcieGpu')) },
   { id: 'post.gpuUnseated', repairStep: 's.gpuSeat', when: all({ placed: 'gpu', in: gpuSlot }, not(isSet(gpuSeated))), severity: 'fatal', outcome: 'no-display', certainty: 'hint',
     message: '显卡金手指没有完全入槽。接独显 HDMI 时，本次无信号。',

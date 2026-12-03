@@ -41,8 +41,8 @@ export function usePostTimeline(store: StoreApi<AppState>) {
   const screen: PostScreen = checking ? 'none' : f1Confirmed && post.screen === 'fan-error' ? 'bios' : post.screen
   const hint = content.postDisplay?.noSignalHint
   const displayHint = hint && evalCond(hint.when, build) ? hint : undefined
-  return useMemo(() => ({ store, build, post, checking, lit, screen, f1Confirmed, training, displayHint }),
-    [store, build, post, checking, lit, screen, f1Confirmed, training, displayHint])
+  return useMemo(() => ({ store, content, build, post, checking, lit, screen, f1Confirmed, training, displayHint }),
+    [store, content, build, post, checking, lit, screen, f1Confirmed, training, displayHint])
 }
 
 export type PostTimeline = ReturnType<typeof usePostTimeline>
@@ -60,4 +60,11 @@ function TimelineOwner({ store, children }: TimelineScope) {
 export function PostTimelineProvider(props: TimelineScope) {
   const shared = useContext(PostTimelineContext)
   return shared?.store === props.store ? props.children : createElement(TimelineOwner, props)
+}
+
+// Fan models may be instanced. A qualified key only drives the named physical fan.
+export function fanPivot(key: string, part?: string) {
+  const separator = key.indexOf(':')
+  if (separator < 0) return key
+  return key.slice(0, separator) === part ? key.slice(separator + 1) : undefined
 }
