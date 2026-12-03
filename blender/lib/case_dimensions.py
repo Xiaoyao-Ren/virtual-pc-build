@@ -172,3 +172,9 @@ def hdmi_profile(clearance=0):
     # Type A, wide edge on top; both lower corners are keyed.
     x, y = 6.95 + clearance, 2.22 + clearance
     return [(-x, y), (-x, -y+1.35), (-x+1.35, -y), (x-1.35, -y), (x, -y+1.35), (x, y)]
+
+
+def dp_profile(clearance=0):
+    # Full-size DP has one chamfer. Dimensions estimated from the rear I/O stack.
+    x, y = 7.75 + clearance, 2.35 + clearance
+    return [(-x,y), (-x, -y+2), (-x+2,-y), (x,-y), (x,y)]

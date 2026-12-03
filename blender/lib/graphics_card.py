@@ -55,6 +55,9 @@ def rear_bracket(card, seat, keep, steel, fin, black, pcb, outputs, vents, slots
             empty('SLOT_gpu.'+connector, (plate_x-seat_x, centers[0], h), (0, -90, 0), seat)
             # Slot X follows card height. Its Y in this drawing points along rows.
             ports.append([(centers[0]+y, h+x) for x, y in d.hdmi_profile(.25)])
+        elif connector.startswith('dp') and connector[2:].isdigit():
+            empty('SLOT_gpu.'+connector, (plate_x-seat_x, centers[0], h), (0, -90, 0), seat)
+            ports.append([(centers[0]+y, h+x) for x,y in d.dp_profile(.25)])
         else:
             mouth = [(-2.5, -7.5), (2.5, -7.5), (2.5, 6.0), (1.0, 7.5), (-2.5, 7.5)]
             ports.append([(centers[0]+u, h+v) for u, v in mouth])

@@ -42,7 +42,7 @@ interface Result { pose: string; pair: string; overlaps: number; clearanceMm?: n
 interface PoseSample { pose: string; pos: number[]; quat: number[] }
 
 function check(samples: Sample[] | DimmSample[] | M2Sample[] | PoseSample[], mechanism = 'socket',
-  models: { gpu?: string; psu?: string } = {}): Result[] {
+  models: { gpu?: string; psu?: string; case?: string; board?: string } = {}): Result[] {
   const result = spawnSync(process.env.BLENDER ?? '/Applications/Blender.app/Contents/MacOS/Blender',
     ['-b', '--factory-startup', '--python-exit-code', '1', '-P', 'blender/checks/overlap_check.py',
       '--', JSON.stringify({ samples, ...models }), mechanism], { encoding: 'utf8', timeout: 55_000 })
@@ -376,14 +376,19 @@ it.each(['gpu_dual5060ti', 'gpu_pulse9060xt'])('%s 落座和入槽时留出空�
   expect(rows.find(row => row.pose === 'seated -1 mm' && row.pair === 'gpu/slot')?.overlaps).toBeGreaterThan(0)
 }, 60_000)
 
-it('5090 FE 进入 Z790 插槽时避开 North XL 保留的挡片、机尾横梁和主板', () => {
-  const rows = check([], 'feSlot')
-  expect(rows).toEqual(['raised', 'entering', 'seated'].flatMap(pose => ['FE/North XL', 'FE/Z790']
+const nativeMounts = [
+  { gpu: 'gpu_rtx5090_fe', case: 'case_north_xl', board: 'motherboard_z790_atx' },
+  ...['case_north','case_north_xl'].flatMap(chassis => ['motherboard_am5_atx','motherboard_z790_atx']
+    .map(board => ({ gpu: 'gpu_rtx_pro6000', case: chassis, board }))),
+]
+it.each(nativeMounts)('$gpu 进入 $board 时避开 $case 挡片、横梁与主板', models => {
+  const rows = check([], 'feSlot', models)
+  expect(rows).toEqual(['raised', 'entering', 'seated'].flatMap(pose => ['card/case', 'card/board']
     .map(pair => ({ pose, pair, overlaps: 0 }))))
 }, 60_000)
 
-it('5090 FE 斜口与 RM1000x 的原生插头在座口和锁定位置均避开实物表面，错开 1 mm 会碰壁', () => {
-  const rows = check([], 'nativePower')
+it.each(['gpu_rtx5090_fe','gpu_rtx_pro6000'])('%s 斜口与 RM1000x 的原生插头在座口和锁定位置均避开实物表面，错开 1 mm 会碰壁', gpu => {
+  const rows = check([], 'nativePower', { gpu })
   for (const end of ['gpu', 'psu']) {
     const count = (pose: string) => rows.find(row => row.pose === pose && row.pair === end + '/12V-2x6')?.overlaps
     expect(count('mouth')).toBe(0)
@@ -478,11 +483,12 @@ it.each([
 }, 60_000)
 
 it.each([
+  ['gpu_rtx_pro6000', 'psu_rm1000x', ['gpu.dp1','gpu.dp2','gpu.dp3','gpu.dp4']],
   ['gpu_dual5060ti', 'psu_rm850x', ['gpu.hdmi']],
   ['gpu_pulse9060xt', 'psu_rm1000x', ['gpu.hdmi', 'gpu.hdmi2']],
 ] as const)('%s 和 %s 开机插头到底和翘板两端的实际网格穿插检查', (gpu, psu, displayPorts) => {
   const rows = check([], 'powerOn', { gpu, psu })
-  for (const port of ['psu.ac', 'psu.ac flipped', ...displayPorts, 'mb.hdmi']) {
+  for (const port of ['psu.ac', 'psu.ac flipped', ...displayPorts, gpu === 'gpu_rtx_pro6000' ? 'mb.dp' : 'mb.hdmi']) {
     expect(rows.find(row => row.pose === port && row.pair === 'plug/assembly')?.overlaps).toBe(0)
     expect(rows.find(row => row.pose === port + ' offset' && row.pair === 'plug/assembly')?.overlaps).toBeGreaterThan(0)
   }

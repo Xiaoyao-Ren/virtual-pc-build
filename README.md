@@ -32,12 +32,12 @@
 | --- | --- |
 | AMD AM5 · TUF B650-PLUS WIFI | Ryzen 5 9600X、Ryzen 7 7700X、Ryzen 7 9800X3D |
 | Intel LGA1700 · TUF Z790-PLUS WIFI DDR5 | Core i5-14400F、Core i7-14700K。14400F 需要把显示器接到独显。 |
-| 显卡 | ASUS Dual RTX 5060 Ti、RTX 5070 FE、RTX 5090 FE、SAPPHIRE PULSE RX 9060 XT / RX 9070 XT |
+| 显卡 | ASUS Dual RTX 5060 Ti、RTX 5070 FE、RTX 5090 FE、NVIDIA RTX PRO 6000 Blackwell Workstation Edition、SAPPHIRE PULSE RX 9060 XT / RX 9070 XT |
 | 机箱与 CPU 散热 | Fractal North 黑色或 North XL 白色；BA120 SE 风冷或 NAUTILUS 240 / 360 RS 顶置水冷。360 mm 顶置使用 XL。 |
 | 电源与内存 | 2024 款 RM850x / RM1000x；标准 2 × 16 GB 或 Kingston FURY Beast 2 × 16 / 2 × 32 GB。 |
 | 存储 | Lexar NM790 1 TB、Samsung 870 EVO 1 TB、2.5 英寸 BarraCuda ST1000LM048 或 3.5 英寸 ST2000DM008。可以只装 M.2、只装一块 SATA 盘，或各装一块。 |
 
-安装 SATA 盘时要立起机箱、拆钢侧板、取出对应托架、固定硬盘，然后接好主板和电源两条线的各个端点。BIOS 按实际插接状态逐盘识别，演练用的空盘没有可引导系统。RX 9070 XT 使用双 8 针供电和随卡支架，5090 FE 预设使用 North XL、RM1000x 和原生 16 针线。
+安装 SATA 盘时要立起机箱、拆钢侧板、取出对应托架、固定硬盘，然后接好主板和电源两条线的各个端点。BIOS 按实际插接状态逐盘识别，演练用的空盘没有可引导系统。RX 9070 XT 使用双 8 针供电和随卡支架，5090 FE 预设使用 North XL、RM1000x 和原生 16 针线。RTX PRO 6000 工作站版搭配 RM1000x，显示器可接显卡的任一 DP 口。
 
 自由装机的「查看安装位置」只移动镜头，便于查看板背扣具、冷排孔和机尾接口。配置菜单可复制当前进度或重新选配。原版步骤和进度链接继续打开相应机器。
 

@@ -525,7 +525,10 @@ def check_power_on(gpu_model, psu_model):
         assembly = fixed + solid_trees(pivot)
         ports = [('psu.ac', 'ac_plug_c13')]
         if not flip:
-            ports += [('gpu.hdmi', 'hdmi_plug'), ('mb.hdmi', 'hdmi_plug')]
+            if 'SLOT_gpu.dp1' in n:
+                ports += [(port, 'dp_plug') for port in ['gpu.dp1', 'gpu.dp2', 'gpu.dp3', 'gpu.dp4', 'mb.dp']]
+            else:
+                ports += [('gpu.hdmi', 'hdmi_plug'), ('mb.hdmi', 'hdmi_plug')]
             if 'SLOT_gpu.hdmi2' in n:
                 ports.append(('gpu.hdmi2', 'hdmi_plug'))
         for port, model in ports:
@@ -642,9 +645,9 @@ def check_front_fans():
             report_contact(pose, slot, solid_trees(plug), fixed)
 
 
-def check_native_power():
+def check_native_power(card):
     """Check both ends against every real surface, including the angled FE top cover."""
-    for name, slot, end in [('gpu_rtx5090_fe', 'gpu.12v2x6', 'gpu'),
+    for name, slot, end in [(card, 'gpu.12v2x6', 'gpu'),
                             ('psu_rm1000x', 'psu.12v2x6', 'psu')]:
         reset_scene()
         host = import_part(name, None)
@@ -658,17 +661,17 @@ def check_native_power():
             report_contact(pose, end+'/12V-2x6', solid_trees(plug), walls)
 
 
-def check_fe_slot():
+def check_fe_slot(request):
     """Front frame and two drilled ears must clear the adjacent fixed covers and Z790 board."""
     reset_scene()
     n = bpy.data.objects
-    case = import_part('case_north_xl', None)
-    board = import_part('motherboard_z790_atx', n['SLOT_case.tray'])
+    case = import_part(request.get('case','case_north_xl'), None)
+    board = import_part(request.get('board','motherboard_z790_atx'), n['SLOT_case.tray'])
     bpy.context.view_layer.update()
     # Remember the unpopulated hardware before the inserted card becomes its descendant.
     case_meshes = [m for m in case.children_recursive if m.type == 'MESH' and m not in board.children_recursive]
     board_meshes = [m for m in board.children_recursive if m.type == 'MESH' and not m.name.startswith('HANDLE_mb.grip')]
-    card = import_part('gpu_rtx5090_fe', n['SLOT_mb.pcie16_1'])
+    card = import_part(request.get('gpu','gpu_rtx5090_fe'), n['SLOT_mb.pcie16_1'])
     latch = n['PIVOT_mb.pcieLatch']
     screws = [n['PIVOT_case.pciScrew'+str(i)] for i in (2,3)]
     home = [s.location.z for s in screws]
@@ -679,8 +682,8 @@ def check_fe_slot():
             screw.location.z = z + (screw['parkedMm']/1000 if h else 0)
         bpy.context.view_layer.update()
         moving = solid_trees(card)
-        for label, fixed in [('North XL', case_meshes), ('Z790', board_meshes)]:
-            report_contact(pose, 'FE/'+label, moving, [world_bvh(m) for m in fixed])
+        for label, fixed in [('case', case_meshes), ('board', board_meshes)]:
+            report_contact(pose, 'card/'+label, moving, [world_bvh(m) for m in fixed])
 
 
 def check_pcie_power(gpu_model):
@@ -949,9 +952,9 @@ if __name__ == '__main__':
     elif sys.argv[-1] == 'powerOn':
         check_power_on(gpu_model, psu_model)
     elif sys.argv[-1] == 'feSlot':
-        check_fe_slot()
+        check_fe_slot(request)
     elif sys.argv[-1] == 'nativePower':
-        check_native_power()
+        check_native_power(request.get('gpu', 'gpu_rtx5090_fe'))
     elif sys.argv[-1] == 'pciePower':
         check_pcie_power(gpu_model)
     elif sys.argv[-1] == 'psu':

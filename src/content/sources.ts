@@ -203,3 +203,11 @@ export const sources: SourceDef[] = [
     { id: 'community.hardwareTea.cooler', title: '「社区教程」硬件茶谈 · 装机教程合集（21:23 安装风冷支架）', url: 'https://www.bilibili.com/video/BV1BG4y137mG/?t=1283' },
   ].map(source => ({ accessed: '2026-11-26', ...source })),
 ].map(source => ({ accessed: '2026-11-24', ...source }))
+
+const proGuide = 'https://images.nvidia.com/aem-dam/en-zz/Solutions/design-visualization/quadro-product-literature/nvidia-rtx-pro-blackwell-online-qsg.pdf'
+export const proSources: SourceDef[] = [
+  { id: 'pro6000.spec', title: 'NVIDIA RTX PRO 6000 Blackwell Workstation Edition · 数据表第 3 页', accessed: '2026-12-03',
+    url: 'https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf#page=3' },
+  { id: 'pro6000.power', title: 'NVIDIA 工作站卡安装指南 · 第 10 页步骤 8，卡顶 16 针座', url: proGuide + '#page=10', accessed: '2026-12-03' },
+  { id: 'pro6000.outputs', title: 'NVIDIA 安装指南 · 第 13 页左图，工作站版的四个 DisplayPort', url: proGuide + '#page=13', accessed: '2026-12-03' },
+]

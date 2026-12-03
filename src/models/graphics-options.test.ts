@@ -46,12 +46,12 @@ it('preserves the 5070 FE dimensions and the PULSE three slot ears, contacts and
 })
 const selections: BuildSelection[] = (['am5', 'z790'] as const).flatMap((platform) =>
   (['north', 'northxl'] as const).flatMap((chassis) =>
-    (['rtx5070fe', 'pulse9070xt'] as const).map((gpu) => ({
+    (['rtx5070fe', 'pulse9070xt', 'rtxpro6000'] as const).map((gpu) => ({
       platform,
       chassis,
       gpu,
       cooler: 'ba120' as const,
-      psu: chassis === 'north' ? ('rm850x' as const) : ('rm1000x' as const),
+      psu: chassis === 'north' && gpu !== 'rtxpro6000' ? ('rm850x' as const) : ('rm1000x' as const),
     })),
   ),
 )
@@ -75,7 +75,7 @@ it.each(selections)(
     chassis.node('SLOT_case.psu').add(psu.scene)
     chassis.node('SLOT_case.side').add(glass.scene)
     board.node('SLOT_mb.pcie16_1').add(card.scene)
-    const native = selection.gpu === 'rtx5070fe'
+    const native = selection.gpu !== 'pulse9070xt'
     if (!native) {
       const support = await getPart('gpuSupport')
       solids.push(...geometry(support.scene))
@@ -125,7 +125,8 @@ it.each(selections)(
             path.curves = routedCurves(
               [start, ...via, end].map((n) => axes(n).toArray()),
               spec,
-              approach,
+              approach, undefined, selection.gpu === 'rtxpro6000' && lead.terminalMm
+                ? new Vector3(0,lead.terminalMm/1000,0).applyQuaternion(end.getWorldQuaternion(new Quaternion())).toArray() : undefined,
             )
             expect(
               path.getLength() + axes(start).distanceTo(axes(from.scene)) + axes(end).distanceTo(axes(to.scene)),

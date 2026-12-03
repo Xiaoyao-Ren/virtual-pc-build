@@ -34,12 +34,12 @@ Start with the original machine, the AMD gaming build or the Intel flagship. The
 | --- | --- |
 | AMD AM5 · TUF B650-PLUS WIFI | Ryzen 5 9600X, Ryzen 7 7700X or Ryzen 7 9800X3D |
 | Intel LGA1700 · TUF Z790-PLUS WIFI DDR5 | Core i5-14400F or i7-14700K. Connect the monitor to a discrete GPU when using the 14400F. |
-| Graphics | ASUS Dual RTX 5060 Ti, RTX 5070 FE, RTX 5090 FE, SAPPHIRE PULSE RX 9060 XT or RX 9070 XT |
+| Graphics | ASUS Dual RTX 5060 Ti, RTX 5070 FE, RTX 5090 FE, NVIDIA RTX PRO 6000 Blackwell Workstation Edition, SAPPHIRE PULSE RX 9060 XT or RX 9070 XT |
 | Chassis and cooling | Black North or white North XL, BA120 SE tower or top-mounted NAUTILUS 240 / 360 RS. The 360 mm radiator uses the XL roof. |
 | PSU and memory | 2024 RM850x or RM1000x. Standard 2 × 16 GB or Kingston FURY Beast 2 × 16 / 2 × 32 GB. |
 | Storage | Lexar NM790 1 TB, Samsung 870 EVO 1 TB, 2.5-inch BarraCuda ST1000LM048 or 3.5-inch ST2000DM008. Select one M.2, one SATA drive, or one of each. |
 
-SATA installation includes standing up the case, opening the steel panel, mounting the drive and connecting both ends of its power and data paths. The firmware lists each drive it can detect. All trial disks are blank. The RX 9070 XT uses two 8-pin cables and a support bracket. The RTX 5090 FE preset uses the North XL, RM1000x and its native 16-pin lead.
+SATA installation includes standing up the case, opening the steel panel, mounting the drive and connecting both ends of its power and data paths. The firmware lists each drive it can detect. All trial disks are blank. The RX 9070 XT uses two 8-pin cables and a support bracket. The RTX 5090 FE preset uses the North XL, RM1000x and its native 16-pin lead. The RTX PRO 6000 Workstation Edition pairs with the RM1000x, and the monitor can use any of its DisplayPort outputs.
 
 In free assembly, the inspection selector moves the camera to a mounting position while keeping your build intact. Open the configuration menu to copy your progress link or change parts. Earlier links still open their corresponding machines.
 

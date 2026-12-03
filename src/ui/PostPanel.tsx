@@ -152,11 +152,13 @@ function PostControls({ store, repairAction }: PanelProps) {
   const output = modelPlacement(content, build, 'hdmiPlug')?.slot
   let displayNote: string | undefined
   if (result.outcome === 'ok' && !output) displayNote = '显示线未接。'
-  if (result.outcome === 'ok' && result.screen !== 'no-signal' && content.bios?.integratedGraphics && output === 'mb.hdmi' && !build.placements.gpu) {
-    displayNote = '未安装独显。主板 HDMI 使用 ' + content.bios.cpu + ' 核显输出。'
+  const boardDisplay = output === 'mb.dp' ? 'DP' : 'HDMI'
+  const onBoard = output === 'mb.hdmi' || output === 'mb.dp'
+  if (result.outcome === 'ok' && result.screen !== 'no-signal' && content.bios?.integratedGraphics && onBoard && !build.placements.gpu) {
+    displayNote = '未安装独显。主板 ' + boardDisplay + ' 使用 ' + content.bios.cpu + ' 核显输出。'
   }
-  if (output === 'mb.hdmi' && result.screen === 'no-signal' && content.bios?.integratedGraphics === false) {
-    displayNote = content.bios.cpu + ' 需要独立显卡输出。装好显卡并接好供电后，将 HDMI 线接到显卡挡板。'
+  if (onBoard && result.screen === 'no-signal' && content.bios?.integratedGraphics === false) {
+    displayNote = content.bios.cpu + ' 需要独立显卡输出。装好显卡并接好供电后，将 ' + boardDisplay + ' 线接到显卡挡板。'
   }
   return <section className="post-panel" aria-label="开机自检">
     <h2>开机自检</h2>

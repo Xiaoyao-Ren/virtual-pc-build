@@ -125,12 +125,12 @@ export function benchZoom(height: number) {
   return Math.max(1, 426 / Math.max(1, height))
 }
 
-type HdmiPort = 'gpu.hdmi' | 'gpu.hdmi2' | 'mb.hdmi'
+type HdmiPort = 'gpu.dp1' | 'gpu.dp2' | 'gpu.dp3' | 'gpu.dp4' | 'mb.dp' | 'gpu.hdmi' | 'gpu.hdmi2' | 'mb.hdmi'
 export type HdmiTarget = HdmiPort | 'outputs'
 export type RearFocus = 'psu.ac' | HdmiTarget | 'acPlug' | 'hdmiPlug'
 
 export function isHdmiPort(id?: string | null): id is HdmiPort {
-  return id === 'gpu.hdmi' || id === 'gpu.hdmi2' || id === 'mb.hdmi'
+  return ['gpu.dp1', 'gpu.dp2', 'gpu.dp3', 'gpu.dp4', 'mb.dp'].includes(id ?? '') || id === 'gpu.hdmi' || id === 'gpu.hdmi2' || id === 'mb.hdmi'
 }
 
 interface PowerView { focus?: RearFocus; subject?: Vec3; azimuth?: number }
@@ -142,9 +142,11 @@ export function powerView(kind: FramingKind, focus: RearFocus, nodes: Map<string
   if (kind !== 'powerRear' && kind !== 'powerTop' && kind !== 'powerScreen') return {}
   const node = nodes.get(key)
   if (key === 'outputs') {
-    const gpu = nodes.get('gpu.hdmi'), board = nodes.get('mb.hdmi')
+    const gpuPort = nodes.has('gpu.dp1') ? 'gpu.dp1' : 'gpu.hdmi'
+    const boardPort = nodes.has('mb.dp') ? 'mb.dp' : 'mb.hdmi'
+    const gpu = nodes.get(gpuPort), board = nodes.get(boardPort)
     if (board && gpu) return { focus, subject: board.getWorldPosition(subject).lerp(gpu.getWorldPosition(direction), .5).toArray() }
-    return powerView(kind, gpu ? 'gpu.hdmi' : 'mb.hdmi', nodes)
+    return powerView(kind, gpu ? gpuPort : boardPort, nodes)
   }
   if (!node) return { focus }
   const point = node.getWorldPosition(subject)

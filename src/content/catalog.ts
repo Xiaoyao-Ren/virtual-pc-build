@@ -63,6 +63,10 @@ export const graphicsCards = {
     id: 'pulse9070xt', name: 'SAPPHIRE PULSE Radeon RX 9070 XT', detail: '16 GB GDDR6 · 320 mm · 8 针 ×2',
     model: 'gpu_pulse9070xt', coolerSlots: 3, recommendedWatts: 750, image: thumbnail('gpu_pulse9070xt'),
   },
+  rtxpro6000: {
+    id: 'rtxpro6000', name: 'NVIDIA RTX PRO 6000 Blackwell Workstation Edition', detail: '96 GB GDDR7 ECC · 305 mm · 600 W · 4 × DP 2.1b',
+    model: 'gpu_rtx_pro6000', coolerSlots: 2, recommendedWatts: 1000, image: thumbnail('gpu_rtx_pro6000'),
+  },
   rtx5090fe: {
     id: 'rtx5090fe', name: 'NVIDIA GeForce RTX 5090 Founders Edition', detail: '32 GB GDDR7 · 304 mm · 575 W · 原生 16 针',
     model: 'gpu_rtx5090_fe', coolerSlots: 2, recommendedWatts: 1000, image: thumbnail('gpu_rtx5090_fe'),
@@ -135,8 +139,10 @@ export function configurationProblems(selection: BuildSelection) {
       reason: '本轮 5090 FE 的侧板间隙与 16 针出线路径按 North XL 布置。',
       label: '选择 North XL 机箱', change: { chassis: 'northxl' },
     })
-    if (psu !== 'rm1000x') problems.push({
-      reason: 'NVIDIA 建议整机电源为 1000 W。本次装机使用 RM1000x 随附的 600 W 原生线。',
+  }
+  if ((gpu === 'rtx5090fe' || gpu === 'rtxpro6000') && psu !== 'rm1000x') {
+    problems.push({
+      reason: gpu === 'rtxpro6000' ? '本演练为 600 W 工作站卡配用 RM1000x 及随附的 600 W 原生线。' : 'NVIDIA 建议整机电源为 1000 W。本次装机使用 RM1000x 随附的 600 W 原生线。',
       label: '换用 RM1000x', change: { psu: 'rm1000x' },
     })
   }

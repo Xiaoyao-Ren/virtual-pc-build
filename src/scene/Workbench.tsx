@@ -330,7 +330,7 @@ export function Workbench({ drag: suppliedDrag, step, revision, repairRevision, 
     <ModelLoading urls={urls} first={firstUrls} />
     <CueLayer layer={cueLayer} cues={guidance.cues} />
     <FramingToggle inspection={props.guideOn === false ? { id: inspectionId, steps: props.content.steps, change: inspect } : undefined}
-      value={kind} focus={rearFocus} secondGpuHdmi={props.content.slots.some(s => s.id === 'gpu.hdmi2')} onChange={selectFrame} />
+      value={kind} focus={rearFocus} displayPort={props.content.slots.some(s => s.id === 'mb.dp')} secondGpuHdmi={props.content.slots.some(s => s.id === 'gpu.hdmi2')} onChange={selectFrame} />
     <output className="gesture-hint" ref={hint} hidden />
   </>
 }

@@ -224,6 +224,7 @@ def rear_io():
     ]:
         mouth(title, [(x + u, y + v) for x, y in shape], rect(u, v, 17.4, 6.6), black)
         slab(title + ' tongue', rect(u, v + 0.4, 11.3, 0.69), -7.9, 5.9, black, face)
+    empty('SLOT_mb.dp', (u, 24.5, case.IO_SHEET / 2), parent=face)
     empty('SLOT_mb.hdmi', (u, 10.7, case.IO_SHEET / 2), parent=face)
     blue = material('USB 5 Gbps insert', (0.05, 0.29, 0.43))
     teal = material('USB 10 Gbps insert', (0.04, 0.39, 0.36))

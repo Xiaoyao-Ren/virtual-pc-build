@@ -39,7 +39,7 @@ for (const name of names) {
   await packModel(join(models, name + '.glb'))
 }
 
-const pickerModels = new Set(['case_north', 'case_north_xl', 'gpu_rtx5090_fe', 'gpu_rtx5070_fe', 'gpu_pulse9070xt', 'gpu_dual5060ti', 'gpu_pulse9060xt', 'psu_rm850x', 'psu_rm1000x'])
+const pickerModels = new Set(['case_north', 'case_north_xl', 'gpu_rtx_pro6000', 'gpu_rtx5090_fe', 'gpu_rtx5070_fe', 'gpu_pulse9070xt', 'gpu_dual5060ti', 'gpu_pulse9060xt', 'psu_rm850x', 'psu_rm1000x'])
 const thumbnails = names.filter(name => pickerModels.has(name))
 for (const [glass, chassis] of [['case_glass_panel', 'case_north'], ['case_glass_north_xl', 'case_north_xl'], ['case_north_xl_top', 'case_north_xl']]) {
   if (names.includes(glass) && !thumbnails.includes(chassis) && existsSync(join(models, chassis + '.glb'))) {

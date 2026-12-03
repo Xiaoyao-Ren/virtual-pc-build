@@ -248,6 +248,11 @@ North 玻璃板闭合时，按导出网格沿玻璃法线测量，PULSE 护罩�
 
 **RTX 5070 FE。** NVIDIA 产品规格标明卡长 242 mm、宽 112 mm、双槽。R2 快速指南第 2 页另列装机所需净空 244 × 112 × 41 mm，并建议在风扇进风面前方再留一个槽位。第 5–7 页给出一个顶边 16 针座、一个 HDMI、三个 DP 和拆除两片相邻挡片的图示。模型取约 40 mm 的双槽散热器厚度。风扇直径、交叉金属外框的开窗、插座凹进量和约 30° 的倾角按产品图估算。两把风扇各七叶。挡板侧鳍片向机尾出风，背面有封板。卡尾一组前后贯通。PCIe 金手指、挡板孔距和 16 针端子的尺寸保持一致。[NVIDIA 产品规格与图片](https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5070-family/) · [RTX 5070 FE R2 安装指南](https://www.nvidia.com/content/geforce-gtx/geforce-rtx-5070-user-guide-r2.pdf)
 
+**RTX PRO 6000 Blackwell Workstation Edition。** 规格表给出长 12 英寸（304.8 mm）、高 5.4 英寸（约 137.2 mm）、加高双槽和双贯流。模型复用 FE 的 PCIe 基准和贯流风道。深色金属外框、侧面 NVIDIA 字样、背面 RTX PRO 6000 字样及顶边盖板按工作站版产品图制作。散热器厚约 40 mm、风扇叶形、散热片间距、开窗及下述局部尺寸均为**估算**。[NVIDIA 工作站版规格表第 3 页](https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf#page=3) · [产品外观图](https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/)
+
+- **供电。** 从定位耳的外端量，顶边插座中心约在 202 mm 处，较卡顶低约 4 mm。模型取出线轴偏向卡尾约 33°，六列端子沿卡厚排列，弹扣朝卡尾。RM1000x 原生线的 GPU 插壳长 12 mm，刚性出线段 24 mm，轴向延伸 6 mm 后进入柔性曲线。按导出网格计算，标准 North 闭合玻璃到插头组件约 9.68 mm，到直径 8 mm 线束外缘的最小间距约 2.40 mm。North XL 对应为 34.68 mm 和 27.40 mm。这些是演练模型的采样值。[NVIDIA 安装指南第 10 页步骤 8](https://images.nvidia.com/aem-dam/en-zz/Solutions/design-visualization/quadro-product-literature/nvidia-rtx-pro-blackwell-online-qsg.pdf#page=10)
+- **显示。** 从定位舌到折耳依次为 `SLOT_gpu.dp1` 至 `SLOT_gpu.dp4`，中心距取 24 mm。挡板保留四角沉入的固定件。插头鼻部伸入口内 6.3 mm，单角斜削，前端有两个金属弹扣，外壳有带防滑筋的释放键。显示器端预接在背壳的 DP 孔内。两块主板各有独立的 `SLOT_mb.dp`。零件 ID `hdmiPlug` 和步骤 ID `s.hdmi` 沿用原有存档语义，工作站版绑定 `dp_plug`、`monitor_dp` 和实际 DP 槽位。[安装指南第 13 页左图](https://images.nvidia.com/aem-dam/en-zz/Solutions/design-visualization/quadro-product-literature/nvidia-rtx-pro-blackwell-online-qsg.pdf#page=13)
+
 **PULSE RX 9070 XT，11348-03-20G。** 蓝宝石正投影尺寸图标出护罩长 320 mm、高 120.25 mm、厚 61.6 mm。从金手指底边到护罩顶边为 133 mm。挡板横跨三个扩展槽，从定位舌到折耳依次是 HDMI、HDMI、DP、DP。卡顶两只 8 针座的卡钩均朝背板缺口。模型按照片比例把两座中心放在距挡板面约 159、181 mm 处。22 mm 中心距、三把风扇的中心位置、尾部背板开窗和鳍片间距均为估算值。[蓝宝石尺寸图](https://media.cdn.sapphiretech.com.cn/-/media/sites/sapphire/components/picture-gallery/dimensions/9000-series/9070xt_pulse_dimension_1920x1060.ashx) · [产品图册与接口规格](https://www.sapphiretech.com/en/consumer/pulse-radeon-rx-9070-xt-16g-gddr6)
 
 **随卡 L 形托架。** 蓝宝石安装示意图显示短臂沿机尾排列三个固定点，长臂平行显卡下缘，尾端旋钮可沿长槽调节，并以软垫托住卡框。模型中三枚机尾螺丝穿过托架与挡板折耳，孔中心按标准扩展槽间距 20.32 mm 对齐。长臂约 248 mm、板厚 1.25 mm、滑槽和软垫尺寸均按图估算。装配检查验证托点落在护罩外沿，避开风扇转动区域。[蓝宝石随卡托架安装图](https://media.cdn.sapphiretech.com.cn/-/media/sites/sapphire/components/productattractive/rx9000/pulse/product_attractive_config_pulse_lshape_bracket_822x638.ashx) · [显卡与托架网格检查](../src/models/graphics-options.test.ts)
@@ -270,7 +275,7 @@ PULSE RX 9070 XT 中间叶轮的叶片弯向与两侧相反，模型据官方正
 
 | 节点 | glTF 坐标与用法 |
 | --- | --- |
-| `SLOT_psu.ac`、`SLOT_mb.hdmi`、`SLOT_gpu.hdmi` | 原点在插座口沿中心，局部 +Y 朝外。线头根以单位变换挂上即为插到底。显卡口直接挂在 `PIVOT_gpu.seat` 下，随卡升降。主板 HDMI 和其上方的 DP 有独立开孔。 |
+| `SLOT_psu.ac`、`SLOT_mb.hdmi`、`SLOT_gpu.hdmi`、`SLOT_mb.dp`、`SLOT_gpu.dp1` 至 `SLOT_gpu.dp4` | 原点在插座口沿中心，局部 +Y 朝外。线头根以单位变换挂上即为插到底。显卡口直接挂在 `PIVOT_gpu.seat` 下，随卡升降。主板 HDMI 和其上方的 DP 有独立开孔。 |
 | `ac_plug_c13`、`hdmi_plug` 的 `HANDLE_plug.body` 与 `CABLE_plug.out` | 插头前段伸向局部 −Y，C13 深 13 mm，HDMI 深 6.3 mm。两只插头均从 +Y 端出线，线尾分别距口沿 38.25 mm、26.25 mm。 |
 | `PIVOT_psu.rocker` | `HANDLE_psu.rocker.on` 带直线，`HANDLE_psu.rocker.off` 带圆圈。绕局部 Z 设**绝对角度**，`extras.offDeg = +8`（导出姿态），`extras.onDeg = −8`。点中的把手决定动作。 |
 | `PIVOT_case.powerButton`、`HANDLE_case.powerButton` | 把手在轴下。相对初始位置沿轴的局部 +Y 按入 `extras.travelMm = 1.1` mm，松手回初始位置。 |
@@ -278,8 +283,8 @@ PULSE RX 9070 XT 中间叶轮的叶片弯向与两侧相反，模型据官方正
 | `PIVOT_fan.rotor`、`PIVOT_rearFan.rotor`、`PIVOT_case.frontFanUpper.rotor`、`PIVOT_case.frontFanLower.rotor` | 叶片、轮毂和进风面轮毂装饰随轴转动。绕轴节点自身的 `extras.axis` 单位向量旋转，塔扇为 [1, 0, 0]，另三把为 [0, 1, 0]。外框、支撑筋和引线固定。 |
 | `PIVOT_gpu.fan1.rotor`、`PIVOT_gpu.fan2.rotor`、`PIVOT_gpu.fan3.rotor` | 每个节点的原点在对应风扇的轴心。叶片、轮毂及贴在轮毂上的装饰随轴转动，支架、护罩和鳍片固定。PULSE 9070 XT 的中扇沿局部 −Y 转动，其余显卡风扇沿局部 +Y 转动。 |
 | `PIVOT_rs120.rotor` | 每把冷排扇沿自己的局部 +Y 绕轴转动。240 mm 冷排挂两份 RS120，360 mm 挂三份。演示按各实例的装配和 PWM 供电路径驱动叶轮，固定外框及线缆接口。 |
-| `ANCHOR_outlet`、`ANCHOR_monitor` | 桌面空节点分别接 `ac_outlet` 和 `monitor` 的根。墙端已接好，`CABLE_outlet.out` 位于固定插头护套末端。`CABLE_monitor.hdmi` 位于屏幕后侧。两个固定线尾的局部 +Y 均指向电缆离开护套的方向。 |
-| `ROUTE_ac.*`、`ROUTE_hdmi.*` | 六个工作台空节点给外部线束定位。交流线的两处桌边经过点只在电源位于桌面时启用。HDMI 线从显示器背后绕过机箱外侧。 |
+| `ANCHOR_outlet`、`ANCHOR_monitor` | 桌面空节点分别接 `ac_outlet` 和所选显示器的根（`monitor` 或 `monitor_dp`）。墙端已接好，`CABLE_outlet.out` 位于固定插头护套末端。`CABLE_monitor.hdmi` 或 `CABLE_monitor.dp` 位于屏幕后侧。两个固定线尾的局部 +Y 均指向电缆离开护套的方向。 |
+| `ROUTE_ac.*`、`ROUTE_hdmi.*` | 六个工作台空节点给外部线束定位。交流线的两处桌边经过点只在电源位于桌面时启用。HDMI 和 DP 线均从显示器背后绕过机箱外侧。 |
 | `SCREEN_monitor` | 480 × 270 mm 的单面平面，世界中心 (0.290, 0.2998, −0.380) m。glTF UV 的 (0, 0) 在屏幕左上，(1, 1) 在右下。直接赋 Three.js `CanvasTexture` 时设 `flipY = false`。 |
 
 交流面的实物方位和主板后视图见[外部接口参照](content/reference-products.md#开机外部接口)。模型检查在侧放机箱中装上主板、显卡、电源、转接框和螺丝，对插到底的插头及翘板两端分别检查实体相交。横移插头 2 mm 或偏移翘板 3 mm 均可检出碰撞。
@@ -298,6 +303,8 @@ PULSE RX 9070 XT 中间叶轮的叶片弯向与两侧相反，模型据官方正
 | `ac_outlet.glb` | 4 | 1,015 | 57,815 |
 | `ac_plug_c13.glb` | 4 | 595 | 34,450 |
 | `hdmi_plug.glb` | 5 | 530 | 32,040 |
+| `dp_plug.glb` | 5 | 1,600 | 110,000 |
+| `monitor_dp.glb` | 8 | 2,450 | 175,000 |
 | `monitor.glb` | 4 | 1,373 | 100,945 |
 | `case_north.glb` | 50 | 69,465 | 2,061,320 |
 | `psu_rm850x.glb` | 32 | 34,092 | 1,053,505 |
@@ -340,6 +347,7 @@ PULSE RX 9070 XT 中间叶轮的叶片弯向与两侧相反，模型据官方正
 | `case_north_xl_top.glb` | 4 | 28,250 | 1,149,780 |
 | `cpu_i7_14700k.glb` | 10 | 8,344 | 431,635 |
 | `fan_rs120.glb` | 15 | 3,230 | 169,565 |
+| `gpu_rtx_pro6000.glb` | 33 | 15,702 | 488,085 |
 | `gpu_rtx5090_fe.glb` | 33 | 15,702 | 488,085 |
 | `motherboard_z790_atx.glb` | 82 | 57,714 | 2,035,210 |
 | `nautilus_360_pump.glb` | 20 | 3,417 | 195,705 |
@@ -378,7 +386,7 @@ PULSE RX 9070 XT 中间叶轮的叶片弯向与两侧相反，模型据官方正
 | `sata_tray35.glb` | 13 | 3,490 | 184,105 |
 | 整机 | 500 | 2,000,000 | 15,728,640（15 MiB） |
 
-预算测试扫描 `public/models/*.glb`，要求每个文件在 `src/models/budgets.ts` 中有对应上限。每套可启动的平台、显卡与电源组合按 `buildContent(selection).parts` 的实例数独立相加，两根内存、两条支架和八根普通柱均按实计数。每根 EPS 线和显卡 PCIe 线各计两个插头实例，ATX 24 针线计三个。另计一张显卡和两片可拆 PCI 挡片。前面板计两个两孔插头，另计 USB 3.0、USB-C 与 HD Audio 插头各一个。选装后扇和它的四枚螺丝按整组计入。四针风扇插头共计四个实例，分别用于塔扇、前上扇、前下扇和后扇。插座、C13 插头、HDMI 插头和显示器各计一次。
+预算测试扫描 `public/models/*.glb`，要求每个文件在 `src/models/budgets.ts` 中有对应上限。每套可启动的平台、显卡与电源组合按 `buildContent(selection).parts` 的实例数独立相加，两根内存、两条支架和八根普通柱均按实计数。每根 EPS 线和显卡 PCIe 线各计两个插头实例，ATX 24 针线计三个。另计一张显卡和两片可拆 PCI 挡片。前面板计两个两孔插头，另计 USB 3.0、USB-C 与 HD Audio 插头各一个。选装后扇和它的四枚螺丝按整组计入。四针风扇插头共计四个实例，分别用于塔扇、前上扇、前下扇和后扇。插座、C13 插头、所选显示插头和配套显示器各计一次。
 
 旗舰配置额外计入第二根 EPS、LGA1700 背板与立柱、冷头、冷排、顶盖、工作台支撑块和三把独立的 RS120。相同 GLB 的多次实例只需下载一次。两根水管与活动线缆的曲线由场景运行时生成。
 

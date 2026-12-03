@@ -65,9 +65,10 @@ export function BuildPicker({ initialSelection, initialGuide, notice }: {
             {buildList(selection).map(([label, name]) => <div key={label}><dt>{label}</dt><dd>{name}</dd></div>)}
           </dl>
           <dl className="power-readout" aria-label="电源功率">
-            <div><dt>显卡厂商建议电源</dt><dd>{power.recommended} <small>W</small></dd></div>
+            <div><dt>{parts.gpu === 'rtxpro6000' ? '本演练选用电源' : '显卡厂商建议电源'}</dt><dd>{power.recommended} <small>W</small></dd></div>
             <div><dt>所选额定功率</dt><dd>{power.rated} <small>W</small></dd></div>
           </dl>
+          {parts.gpu === 'rtxpro6000' && <p>本演练选用 {memories[parts.memory].moduleGB * 2} GB 系统内存，止于 BIOS。NVIDIA 要求系统内存至少等于 96 GB 显存，建议配备 192 GB。<a href="https://images.nvidia.com/aem-dam/en-zz/Solutions/design-visualization/quadro-product-literature/nvidia-rtx-pro-blackwell-online-qsg.pdf#page=4">安装指南第 4 页</a></p>}
           {problems.length > 0 && <div className="picker-problems" aria-live="polite">
             {problems.map(problem => <div key={problem.label}><p>{problem.reason}</p>
               <button type="button" onClick={() => setSelection(current => ({ ...current, ...problem.change }))}>{problem.label}</button>

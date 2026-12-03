@@ -33,6 +33,7 @@ assert(!process.env.WALKTHROUGH_FAULT || fault, '未知漏接类型')
 if (fault) assert(steps.some(step => step.id === fault.step), '该配置没有所选故障的安装步骤')
 const sataFault = fault?.rule.startsWith('post.sata')
 const partialGpu = fault === faults['gpu-partial']
+const displayPort = content.slots.some(s => s.id === 'mb.dp')
 const boardHdmi = fault === faults['board-hdmi']
 if (partialGpu) assert(content.actions.some(a => a.id === 'native.seatGpu'), '此显卡没有原生 16 针供电')
 if (boardHdmi) assert.equal(content.bios.integratedGraphics, false, '此故障用例需要没有核显的 CPU')
@@ -236,8 +237,8 @@ try {
     for (const action of actions) {
       if (boardHdmi && step.id === 's.hdmi') {
         const fixing = action.action === 'display.toGpu'
-        await selectPowerView(fixing ? '显卡 HDMI' : '主板 HDMI')
-        await selectPowerView('HDMI 线头')
+        await selectPowerView(fixing ? (displayPort ? '显卡 DP 1' : '显卡 HDMI') : (displayPort ? '主板 DP' : '主板 HDMI'))
+        await selectPowerView(displayPort ? 'DP 线头' : 'HDMI 线头')
       }
       assert(!await evaluate("!!document.querySelector('.gesture-arrow:not([hidden]), .step-cue:not([hidden]), .step-number')"), '自由装机出现了步骤引导')
       await operate(action, step)
@@ -289,7 +290,7 @@ try {
     await evaluate("document.querySelector('.guide-panel input[type=checkbox]').click()")
     if (sataFault) {
       await evaluate("document.querySelector('.post-assist').open = true")
-      await evaluate("Array.from(document.querySelectorAll('.post-actions button')).find(b => b.textContent === '拔下 HDMI').click()")
+      await evaluate(`Array.from(document.querySelectorAll('.post-actions button')).find(b => b.textContent === ${JSON.stringify(content.actions.find(a => a.id === 'display.off').label)}).click()`)
       expected = await state()
       assert.equal(expected.flags['display.gpu'], false)
     }

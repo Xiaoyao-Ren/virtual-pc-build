@@ -41,7 +41,7 @@ export function withNorthFanRouting(content: Content): Content {
     return part
   }
   content = { ...content, parts: content.parts.map(fanRoute) }
-  if (model('case') !== 'case_north' || (!intel && !['gpu_pulse9070xt', 'gpu_rtx5070_fe'].includes(model('gpu')!)))
+  if (model('case') !== 'case_north' || (!intel && !['gpu_pulse9070xt', 'gpu_rtx5070_fe', 'gpu_rtx_pro6000'].includes(model('gpu')!)))
     return content
   return {
     ...content,

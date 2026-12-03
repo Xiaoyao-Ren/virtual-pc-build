@@ -20,11 +20,13 @@ it.each(['rtx5070fe', 'rtx5090fe'] as const)('uses the PSU orientation for the %
 const configurations: BuildSelection[] = [
   { ...defaultSelection, storage: 'evo870' }, gamingSelection,
   { ...flagshipSelection, storage: 'lm048' },
+  { ...flagshipSelection, gpu: 'rtxpro6000', storage: 'lm048' },
+  { ...gamingSelection, gpu: 'rtxpro6000', psu: 'rm1000x' },
   { ...flagshipSelection, gpu: 'pulse9070xt', storage: 'evo870' },
 ]
 
 const mountings = configurations.flatMap(selection => ([0, 180] as const).flatMap(rotation =>
-  (selection.gpu === 'rtx5090fe' ? [false] : [false, true]).map(swapped => ({ selection, rotation, swapped }))))
+  (['rtx5090fe','rtxpro6000'].includes(selection.gpu) ? [false] : [false, true]).map(swapped => ({ selection, rotation, swapped }))))
 
 it.each(mountings)(
   'checks each assembled PSU lead against hardware and the other leads ($selection.gpu / $rotation° / swapped sockets $swapped)',

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { FramingKind, StepDef } from '../engine/types'
 import type { RearFocus } from '../scene/bench-camera'
 
-const shots: [FramingKind, RearFocus | undefined, string][] = [
+const hdmiShots: [FramingKind, RearFocus | undefined, string][] = [
   ['power', undefined, '开机总览'], ['powerRear', 'psu.ac', '机尾电源'],
   ['powerRear', 'outputs', '机尾视频接口'], ['powerRear', 'gpu.hdmi', '显卡 HDMI'], ['powerRear', 'gpu.hdmi2', '显卡 HDMI 2'], ['powerRear', 'mb.hdmi', '主板 HDMI'],
   ['powerRear', 'acPlug', '交流线头'], ['powerRear', 'hdmiPlug', 'HDMI 线头'],
@@ -18,10 +18,17 @@ const isCompact = () => compactLayout?.matches ?? false
 
 const primaryViews: [FramingKind, string][] = [['board', '主板'], ['case', '机箱'], ['rear', '机尾']]
 
-export function FramingToggle({ value, focus, secondGpuHdmi, inspection, onChange }: {
+export function FramingToggle({ value, focus, secondGpuHdmi, displayPort, inspection, onChange }: {
   inspection?: { id: string; steps: StepDef[]; change(id: string): void }
-  value: FramingKind; focus?: RearFocus; secondGpuHdmi?: boolean; onChange(kind: FramingKind, focus?: RearFocus): void }) {
+  value: FramingKind; focus?: RearFocus; secondGpuHdmi?: boolean; displayPort?: boolean; onChange(kind: FramingKind, focus?: RearFocus): void }) {
   const compact = useSyncExternalStore(subscribeLayout, isCompact, () => false)
+  const shots = displayPort ? hdmiShots.flatMap((shot): typeof hdmiShots => {
+    if (shot[1] === 'gpu.hdmi') return (['gpu.dp1','gpu.dp2','gpu.dp3','gpu.dp4'] as const).map((id,i) => ['powerRear', id, '显卡 DP ' + (i+1)])
+    if (shot[1] === 'gpu.hdmi2') return []
+    if (shot[1] === 'mb.hdmi') return [['powerRear','mb.dp','主板 DP']]
+    if (shot[1] === 'hdmiPlug') return [['powerRear','hdmiPlug','DP 线头']]
+    return [shot]
+  }) : hdmiShots
   const selectedShot = shots.findIndex(([kind, target]) => kind === value && (!target || target === focus))
   const shotOptions = shots.map(([, target, label], i) => (target !== 'gpu.hdmi2' || secondGpuHdmi) &&
     <option key={label} value={i}>{target === 'gpu.hdmi' && secondGpuHdmi ? '显卡 HDMI 1' : label}</option>)

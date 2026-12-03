@@ -111,3 +111,22 @@ it('keeps the partial GPU plug and its press stroke in the 390 px guided phone c
   const canvas = { clientWidth: width, clientHeight: height } as HTMLCanvasElement
   expect(screenAxis(stage, handle, point, camera, canvas)?.lengthPx).toBeGreaterThanOrEqual(24)
 })
+
+it('preserves the PRO envelope, four ordered outputs and power latch on the tailward inclined header', async () => {
+  const card = await loadModel('gpu_rtx_pro6000')
+  const box = new Box3().setFromObject(card.scene, true)
+  expect(box.max.x - box.min.x).toBeCloseTo(.3048, 3)
+  const cooler = new Box3().setFromObject(card.node('Cooler face'), true)
+  expect(cooler.max.y).toBeCloseTo(.1372, 3)
+  expect(cooler.max.z - cooler.min.z).toBeCloseTo(.040, 3)
+  const socket = card.node('SLOT_gpu.12v2x6')
+  const outward = new Vector3(0,1,0).transformDirection(socket.matrixWorld)
+  expect(outward.angleTo(new Vector3(0,1,0)) * 180/Math.PI).toBeCloseTo(33)
+  expect(outward.x).toBeGreaterThan(.5)
+  // The latch is on the local -Z side of the keyed terminal cavities.
+  const latch = new Vector3(0,0,-1).transformDirection(socket.matrixWorld)
+  expect(latch.x).toBeGreaterThan(.8)
+  const outputs = [1,2,3,4].map(i => card.node('SLOT_gpu.dp'+i))
+  expect(outputs.map(port => Math.round(world(port).y*1000))).toEqual([19,43,67,91])
+  for (const port of outputs) expect(new Vector3(0,1,0).transformDirection(port.matrixWorld).x).toBeCloseTo(-1)
+})

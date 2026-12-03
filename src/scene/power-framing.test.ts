@@ -65,6 +65,8 @@ it.each([
   [false, 'case.psu', defaultSelection], [true, 'case.psu', defaultSelection],
   [false, 'bench.psuDesk', defaultSelection], [true, 'bench.psuDesk', defaultSelection],
   [true, 'case.psu', { gpu: 'pulse9060xt', psu: 'rm1000x' }],
+  [true, 'case.psu', { gpu: 'rtxpro6000', psu: 'rm1000x' }],
+  [true, 'case.psu', { cpu: 'i714700k', chassis: 'northxl', gpu: 'rtxpro6000', psu: 'rm1000x' }],
 ] as const)('power close-ups and routed cables with glass mounted = %s, PSU at %s and parts %j', async (glass, seat, selection) => {
   const content = buildContent(selection)
   const hdmiPorts = content.slots.map(slot => slot.id).filter(isHdmiPort)

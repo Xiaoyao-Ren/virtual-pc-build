@@ -457,6 +457,7 @@ def rear_io_vrm():
     slot['certainty'] = 'hint'
     hdmi = [(u+x, v+y) for x, y in case.hdmi_profile(.25)]
     dp_v = v+13.8
+    empty('SLOT_mb.dp', (u, dp_v, case.IO_SHEET/2), parent=face)
     dp = [(u+x, dp_v+y) for x, y in [(-8, 2.6), (-8, -.6), (-6, -2.6), (8, -2.6), (8, 2.6)]]
     apertures = [hdmi, dp]
     for aperture, h in [(hdmi, v), (dp, dp_v)]:

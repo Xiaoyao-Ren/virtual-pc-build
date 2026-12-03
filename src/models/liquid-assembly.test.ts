@@ -148,3 +148,32 @@ it('carries the fitted hose surfaces with the case while it stands for SATA inst
   expect(upright.length).toBe(onDesk.length)
   expect(Math.max(...upright.map((v, i) => v.distanceTo(onDesk[i])))).toBeLessThan(.000005)
 })
+
+it.each((['am5','z790'] as const).flatMap(platform => (['north','northxl'] as const).flatMap(chassis =>
+  (['ba120','nautilus240','nautilus360'] as const).filter(cooler => chassis === 'northxl' || cooler !== 'nautilus360')
+    .map(cooler => ({ platform, chassis, cooler })))
+))('keeps the installed PRO cooler, power cable and hoses clear on $platform / $chassis / $cooler', async selection => {
+  const c = buildContent({ ...selection, gpu: 'rtxpro6000', psu: 'rm1000x' })
+  const state = completeState(c), scene = await loadBuild(state, c)
+  const { harnessPath } = await import('./harness-fixture')
+  const lead = await harnessPath(scene, c, state, c.parts.find(p => p.id === 'pcieGpu')!)
+  const glass = new Box3().setFromObject(scene.node('glassPanel','HANDLE_glass.panel'), true)
+  const clearance = glass.min.y - Math.max(...lead.samples.map(p => p.y)) - lead.radius
+  expect(clearance).toBeGreaterThan(.002)
+  const card = ownMeshes(scene.node('gpu','PART_ROOT')).filter(m => !m.name.startsWith('HANDLE_gpu'))
+  for (const part of ['cooler','aioRadiator','aioFan1','aioFan2','aioFan3','coolerFan']) {
+    if (!state.placements[part]) continue
+    for (const obstacle of ownMeshes(scene.node(part,'PART_ROOT'))) {
+      const wall = new Box3().setFromObject(obstacle,true)
+      for (const mesh of card) expect(wall.intersectsBox(new Box3().setFromObject(mesh,true)), part).toBe(false)
+      expect(firstContact(obstacle, lead.samples, lead.radius), part).toBe(-1)
+    }
+  }
+  if (selection.cooler === 'ba120') return
+  for (const index of [0,1]) {
+    const hose = hoseSamples(scene, index)
+    for (const mesh of card) expect(firstContact(mesh,hose,tubeRadius)).toBe(-1)
+    const gap = Math.min(...hose.map(p => Math.min(...lead.samples.map(q => p.distanceTo(q))))) - lead.radius - tubeRadius
+    expect(gap).toBeGreaterThan(0)
+  }
+})

@@ -5,7 +5,8 @@ import { withProcessorMemory } from './processor-memory'
 import { withIntelPlatform } from './intel/platform'
 import { withCooling, withXLHubService } from './liquid/cooling'
 import { withBoardWorkingRoom } from './am5/case'
-import { withRTX5090, withRTX5070 } from './geforce/rtx5090'
+import { withDisplayPort } from './geforce/displayport'
+import { withRTX5090, withRTX5070, withPro6000 } from './geforce/rtx5090'
 import { withNorthFanRouting } from './am5/north-fan-routing'
 import { am5Content } from './am5'
 import { modularSockets } from './am5/cables'
@@ -107,8 +108,10 @@ export function buildContent(selection: BuildSelection): Content {
   if (selection.gpu === 'pulse9070xt') content = withPulse9070XT(content)
   if (selection.gpu === 'rtx5070fe') content = withRTX5070(content)
   if (selection.gpu === 'rtx5090fe') content = withRTX5090(content)
+  if (selection.gpu === 'rtxpro6000') content = withPro6000(content)
   content = withNorthFanRouting(content)
   content = withStorage(content, chosen.storage)
   if (chosen.chassis === 'northxl') content = withXLHubService(content)
-  return withProcessorMemory(content, chosen)
+  content = withProcessorMemory(content, chosen)
+  return selection.gpu === 'rtxpro6000' ? withDisplayPort(content) : content
 }

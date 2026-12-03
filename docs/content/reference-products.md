@@ -26,7 +26,7 @@
 
 ## 开机自检与显示器
 
-接好并检查机内线后，可先试机再装侧板，也可先装侧板再从机外接显示线和市电。装回时让侧板下沿的凸耳对准机箱下缘的槽，再把玻璃侧板放平、推回并拧紧。把 HDMI 线接显卡，未接市电而翘板在 I 时，先拨回 O，再接机尾电源线。墙插一端在演练里已接好。把翘板拨到 I，按机箱顶部的开机键，查看开机面板的自检结果。已开机再短按时，动作取决于系统设置。本演练断电请拨 O，装拆前拔下市电。[North 手册，第 11 页][case-panels] · [华硕主板安装指南 §1.16，第 86 页](https://dlcdnets.asus.com/pub/ASUS/mb/13MANUAL/E_MB_Installation_Guide_EM_WEB.pdf#page=86) · [ACPI 电源按钮](https://uefi.org/specs/ACPI/6.5/04_ACPI_Hardware_Specification.html#power-button)
+接好并检查机内线后，可先试机再装侧板，也可先装侧板再从机外接显示线和市电。装回时让侧板下沿的凸耳对准机箱下缘的槽，再把玻璃侧板放平、推回并拧紧。把显示线接显卡（RTX PRO 6000 工作站版用 DP），未接市电而翘板在 I 时，先拨回 O，再接机尾电源线。墙插一端在演练里已接好。把翘板拨到 I，按机箱顶部的开机键，查看开机面板的自检结果。已开机再短按时，动作取决于系统设置。本演练断电请拨 O，装拆前拔下市电。[North 手册，第 11 页][case-panels] · [华硕主板安装指南 §1.16，第 86 页](https://dlcdnets.asus.com/pub/ASUS/mb/13MANUAL/E_MB_Installation_Guide_EM_WEB.pdf#page=86) · [ACPI 电源按钮](https://uefi.org/specs/ACPI/6.5/04_ACPI_Hardware_Specification.html#power-button)
 
 本机以 RM850x 的原配 Type 4 主线、North 的 Power SW 和华硕 3281 固件为参照。按开机键前，主板 24 针、电源端 18 针与 10 针、PWRBTN# 与 GND 都要接好，交流电源线要接通，翘板要在 I。面板列出所有已知断点。[本代 Type 4 兼容说明][rm-type4] · [Type 4 针图][type4-map] · [Intel PS_ON#][ps-on] · [本板 PANEL 针图][panel-pins] · [Intel 主板 24 针信号表][atx-main-web]
 
@@ -321,7 +321,7 @@ North 底板的进风口配有抽拉滤网。给底部留出进风空间。本�
    演练中，卡扣闭合时会阻止下压（hint）。固定挡板前，可查看两个折耳是否贴平机箱螺丝座，这是根据安装图判断挡板对位的提示（hint）。[North 安装图，第 15 页][gpu-north]
 3. **固定挡板。** 将两颗原螺丝分别穿过折耳，用 PH2 顺时针拧紧，再接好卡顶的 PCIe 8 针供电。[华硕安装步骤 3 与供电说明][gpu-install] · [显卡顶边照片][gpu-top] · [North 手册，第 15 页][gpu-north]
 
-本演练在主板入箱落平后装显卡并连接机箱引线和 HDMI。桌上的主板不用拆玻璃或挡片。塔扇练习在塔体装到主板后开放装扇。
+本演练在主板入箱落平后装显卡并连接机箱引线和显示线。桌上的主板不用拆玻璃或挡片。塔扇练习在塔体装到主板后开放装扇。
 
 **拆卡。** 关机，电源拨 O，拔下市电与卡上的显示线。按住卡顶供电插头弹扣，握壳拔出。托住卡身，卸下两颗挡板螺丝。演练中可将视角转到卡尾，斜向下看槽尾压柄。托稳卡身，按下压柄，再沿垂直主板的方向提起显卡。需要封回槽口时，将挡片下舌插回定位缝，用原螺丝固定。[华硕拆卸 Q1][gpu-install] · [North 安装图][gpu-north]
 
@@ -419,3 +419,11 @@ North XL 的三把原配前扇已接在托盘背面 FAN1–3，只有 FAN1 回�
 [rm-cables]: https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/which-psu-cables-go-where/
 
 [atx-main-web]: https://edc.intel.com/content/www/us/en/design/ipla/software-development-platforms/client/platforms/alder-lake-desktop/atx-version-3-0-multi-rail-desktop-platform-power-supply-design-guide/2.1/main-power-connector-required/
+
+## NVIDIA RTX PRO 6000 Blackwell Workstation Edition
+
+本卡为 96 GB GDDR7 ECC 的双槽工作站版，双贯流主动散热，600 W 总板功耗。机尾从定位舌到固定耳的四个接口均为 DP 2.1b。把 DP 插头的单削角对准任一口，压实，选择显示器 DP 输入。移线时按住释放键并握壳拔出。[NVIDIA 数据表第 3 页](https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf#page=3) · [安装指南第 13 页左图](https://images.nvidia.com/aem-dam/en-zz/Solutions/design-visualization/quadro-product-literature/nvidia-rtx-pro-blackwell-online-qsg.pdf#page=13)
+
+本演练为这张卡配 RM1000x 和随附的 600 W 原生线，GPU 端只有一只位于卡顶的 PCIe CEM5 16 针座。两端对齐键位、压实插头并检查弹扣，合板前检查玻璃与线束的间距。NVIDIA 的安装图另示随卡转接器接法，需要四条独立 PCIe 8 针电源线。[安装指南第 10 页步骤 8](https://images.nvidia.com/aem-dam/en-zz/Solutions/design-visualization/quadro-product-literature/nvidia-rtx-pro-blackwell-online-qsg.pdf#page=10)
+
+NVIDIA 要求系统内存至少等于显存，建议达到两倍，对应 96 GB 和 192 GB。本演练使用选中的 32 或 64 GB 套装，止于 BIOS，容量提醒显示在选配页。引导和返修均使用 DP。i5-14400F 缺少核显，错接主板 DP 时无信号，独显就绪后把线移到显卡挡板。其他处理器沿用各自的固件显示优先级。[NVIDIA 安装指南第 4 页](https://images.nvidia.com/aem-dam/en-zz/Solutions/design-visualization/quadro-product-literature/nvidia-rtx-pro-blackwell-online-qsg.pdf#page=4)

@@ -56,3 +56,13 @@ it('keeps the selected hardware when fixing a roof conflict and restores a custo
   expect(selected.selection).toMatchObject({ cpu: 'i514400f', platform: 'z790', chassis: 'north', cooler: 'nautilus240', memory: 'fury64', storage: 'nm790-dm008' })
   expect(container.querySelector('.build-list')?.textContent).toContain('ST2000DM008')
 })
+
+it('shows the PRO memory advisory and repairs the training PSU restriction in one click', () => {
+  const { container } = render(<BuildPicker initialSelection={defaultSelection} initialGuide />)
+  fireEvent.click(screen.getByRole('radio', { name: /RTX PRO 6000/ }))
+  expect(screen.getByText(/本演练.*32 GB.*96 GB.*192 GB/)).toBeTruthy()
+  fireEvent.change(container.querySelector('select[name="memory"]')!, { target: { value: 'fury64' } })
+  expect(screen.getByText(/本演练.*64 GB.*96 GB/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '换用 RM1000x' }))
+  expect(resolveBuildRoute(screen.getByRole('link', { name: '开始装机' }).getAttribute('href')!).selection.gpu).toBe('rtxpro6000')
+})

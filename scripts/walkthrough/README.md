@@ -56,9 +56,9 @@ WALKTHROUGH_CONFIG=v3.r9600x.north.nautilus240.pulse9060xt.rm850x.fury64.nm790-d
 | `WALKTHROUGH_FAULT` | 适用配置 | 最短起始步骤 |
 | --- | --- | --- |
 | `gpu` | 漏接第一根显卡供电 | `s.pcieGpu` |
-| `gpu-partial` | 5070 FE 或 5090 FE 的原生 16 针只对准座口 | `s.pcieGpu` |
+| `gpu-partial` | 5070 FE、5090 FE 或 RTX PRO 6000 工作站版的原生 16 针只对准座口 | `s.pcieGpu` |
 | `gpu2` | 9070 XT 漏接第二根 8 针 | `s.pcieGpu2` |
-| `board-hdmi` | i5-14400F 的显示线接到主板 | `s.hdmi` |
+| `board-hdmi` | i5-14400F 的显示线接到主板（工作站版使用 DP，其余配置使用 HDMI） | `s.hdmi` |
 | `sata-data`、`sata-power` | SATA 硬盘缺少盘端数据或电源 | `s.sataData`、`s.sataPower` |
 
 运行 `npm run test:catalog` 可重放全部允许的配置，检查实际 GLB、插座、手柄、自检、磁盘识别与存档。可在命令后加 `-- r9600x` 等处理器标识分批检查。
