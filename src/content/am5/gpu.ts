@@ -1,5 +1,5 @@
 import { inCaseAzimuth, inCasePolar, pciHeadsShot } from './shots'
-import type { ActionDef, Blocker, Cond, GestureStage, PartDef, PivotPoses, Placement, SlotDef, StepDef, Transform } from '../../engine/types'
+import type { ActionDef, Blocker, Cond, Content, GestureStage, PartDef, PivotPoses, Placement, SlotDef, StepDef, Transform } from '../../engine/types'
 import { boardGlassBlock, boardInCase, boardRefs, caseModel, caseStroke, glassBlock, removeGpu } from './case'
 import { all, any, doAction, isTurn, not, put, turns } from './cooler'
 import { boardPhase, gpuSeated, gpuSlot, isSet, pcieLatch, pciRows, pciScrew, selectPosition, twoSeated } from './flags'
@@ -7,7 +7,7 @@ import { keyingReason, rotationReason, pcieRefs, psuInserted, sixOnly, unplugGpu
 import { screwTurns } from './screws'
 
 const gpuRefs = [{ id: 'asus.gpuInstall', note: 'I.1–3 机械安装、II 辅助供电、Q1 拆卸、Q6 挡板对位' }]
-const coverRefs = [{ id: 'fractal.north', note: '第 15 页，拆下相邻两片挡片，用原螺丝固定显卡挡板' }, ...gpuRefs, { id: 'gpu.spec' }, { id: 'gpu.ioPhoto' }]
+const coverRefs = [{ id: 'fractal.north', note: '第 15 页，挡片定位与原螺丝固定方法' }, ...gpuRefs, { id: 'gpu.spec' }, { id: 'gpu.ioPhoto' }]
 const cover = (row: number) => 'pciCover' + row
 const coverSlot = (row: number) => 'case.pci' + row
 const deskSlot = (row: number) => 'bench.pciCoverDesk' + row
@@ -22,7 +22,8 @@ const gpuPowerReady = all(psuInserted, cardSeated)
 const staged = all(inSlot, not(isSet(gpuSeated)))
 const loose = all(...pciRows.map(row => isTurn(pciScrew(row), 0)))
 const coversInCase = any(...pciRows.map(row => ({ occupied: coverSlot(row) })))
-const screwsHeld: Blocker = { when: not(loose), reason: '先拧下显卡挡板的两颗螺丝', sources: coverRefs }
+export const coversHeld: Blocker = { when: all(boardInCase, coversInCase), reason: '先拆下对应的两片 PCI 挡片', sources: coverRefs }
+export const screwsHeld: Blocker = { when: not(loose), reason: '先拧下显卡挡板的两颗螺丝', sources: coverRefs }
 const displayConnected: Blocker = { when: isSet('display.gpu'), reason: '先拔下显卡上的显示线', sources: gpuRefs }
 const latchHeld: Blocker = { when: isSet(pcieLatch.closed), reason: '先按下槽尾卡扣', sources: gpuRefs }
 const openBeforePress: Blocker = { ...latchHeld, reason: '先打开槽尾卡扣', certainty: 'hint' }
@@ -40,7 +41,7 @@ export const gpuPlacements: Record<string, Placement> = Object.fromEntries(pciRo
 export const gpuSlots: SlotDef[] = [
   { id: gpuSlot, dropZone: { parts: ['motherboard', 'case'] }, host: 'motherboard', kind: 'pcieX16',
     marker: { center: [0, 0, 0], size: [.09, .0086] }, blockers: [
-    { when: all(boardInCase, coversInCase), reason: '先拆下对应的两片 PCI 挡片', sources: coverRefs },
+    coversHeld,
     { when: not(all(boardInCase, isSet(boardPhase.seated))), reason: '本演练在主板入箱落平后装显卡。', certainty: 'hint', sources: boardRefs },
     boardGlassBlock,
   ], removeBlockers: [displayConnected, unplugGpuPower, glassBlock, screwsHeld, { ...latchHeld, when: all(cardSeated, latchHeld.when) }],
@@ -145,3 +146,34 @@ export const gpuSteps: StepDef[] = [
     done: all(cardSeated, ...pciRows.map(row => isTurn(pciScrew(row), 2))),
     solution: tightenPciScrews, sources: coverRefs },
 ]
+
+// withIntelPlatform has already cloned the assembly and replaced the physical release button.
+export function z790GpuInstructions(c: Content): Content {
+  const slotName = '顶部加固长槽 PCIEX16(G5)'
+  const release = '先断电，拔下显卡线缆，卸下机尾挡板螺丝。托住卡身，按 Q-Release 释放槽尾卡扣，再垂直取卡。'
+  const slot = c.slots.find(s => s.id === gpuSlot)!
+  slot.invariantReason = '先把显卡放入' + slotName
+  for (const blocker of [...slot.removeBlockers!, ...c.actions.filter(a => ['gpu.lift', 'gpu.push'].includes(a.id)).flatMap(a => a.blockers!)]) {
+    if ([latchHeld.reason, openBeforePress.reason].includes(blocker.reason)) {
+      blocker.reason = blocker.reason === latchHeld.reason ? release : '先按 Q-Release 打开槽尾卡扣。'
+      blocker.sources = [{ id: 'z790.qrelease' }]
+    }
+  }
+  for (const stage of c.gestures.filter(g => g.id.startsWith('gpu.') && !g.action)) {
+    if (stage.wrongHint === latchHeld.reason || stage.wrongHint === openBeforePress.reason) {
+      stage.wrongHint = stage.wrongHint === latchHeld.reason ? release : '先按 Q-Release 打开槽尾卡扣。'
+      stage.sources = [{ id: 'z790.qrelease' }]
+    }
+  }
+  const covers = c.steps.find(s => s.id === 's.pciScrews')!
+  covers.title = covers.title.replace('PCIEX16_1', slotName)
+  covers.body = covers.body.replace('PCIEX16_1', slotName)
+  covers.sources = [...covers.sources, { id: 'z790.board' }]
+  for (const id of ['s.gpuSeat', 's.gpuScrews']) {
+    const step = c.steps.find(s => s.id === id)!
+    step.variantNote = release
+    if (id === 's.gpuSeat') step.title = '按下 Q-Release，把显卡装入' + slotName
+    else step.sources = [...step.sources, { id: 'z790.qrelease' }]
+  }
+  return c
+}

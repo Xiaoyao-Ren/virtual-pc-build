@@ -1,6 +1,6 @@
 import type { Action, Blocker, Content, StepDef } from '../../engine/types'
 import { all, any, doAction, not, put } from '../am5/cooler'
-import { at, remove, upright, steelOn } from './conditions'
+import { at, remove, upright, steelOn, releaseData, releaseModular } from './conditions'
 import { isSet } from '../am5/flags'
 
 type Guides = NonNullable<StepDef['guidedSolution']>
@@ -15,12 +15,12 @@ export function storageService(c: Content): Content {
   const view = (id: string) => steps.get('s.' + id)?.shot
   const boardBlock: Blocker = {
     when: boardData,
-    reason: '先拔下主板端的 SATA 数据线。',
-    sources: [{ id: 'storage.lm048' }],
+    reason: '先拔下主板端的 SATA 数据线。' + releaseData,
+    sources: [{ id: 'storage.sataIO' }],
   }
   const supplyBlock: Blocker = {
     when: modular,
-    reason: '先打开钢侧板，拔下电源端的 SATA 模组线。',
+    reason: '先打开钢侧板。' + releaseModular,
     sources: [{ id: 'storage.rm' }],
   }
   const beforePsu: Guides = [
@@ -37,7 +37,7 @@ export function storageService(c: Content): Content {
       turn: -1 as const,
     })),
     { when: all(modular, steelOn), action: put('sataSteel', 'bench.sataSteel'), shot: view('sataSteelOff') },
-    { when: modular, action: remove('sataModular'), shot: view('sataModular') },
+    { when: modular, action: remove('sataModular'), body: releaseModular, shot: view('sataModular') },
     { when: all(upright, not(steelOn)), action: put('sataSteel', 'case.steel'), shot: view('sataSteelOn') },
     ...[1, 2].map((n) => ({
       when: all(upright, steelOn, isSet('steel.thumb' + n + '.turn0')),

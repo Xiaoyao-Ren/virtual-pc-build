@@ -47,8 +47,7 @@ for row in range(43):
 patches('LGA contact lands', lands, gold, root)
 label('Manufacturer etch', 'AMD', 2.9, (-10, 5.3, 4.3252), ink, root)
 label('Processor etch', 'RYZEN', 5.5, (-10, 0.1, 4.3252), ink, root)
-label('Package etch', globals().get('processor_sku', 'SOCKET AM5'), 1.65, (-10, -4.1, 4.3252), ink, root)
-label('Land count etch', 'LGA 1718', 1.25, (-10, -6.2, 4.3252), ink, root)
+label('Package etch', 'AMD ' + globals().get('processor_sku', 'Ryzen 7 7700X'), 1.65, (-10, -4.1, 4.3252), ink, root)
 
 add_paste(root, 4.325)
 

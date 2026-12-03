@@ -32,7 +32,7 @@ circuit_board(face, pcb, gold, [(plate_x+201,10),(plate_x+205,17),(plate_x+205,1
 vents = [rounded(rect(-d.PCI_PCB_OFFSET-d.PCI_PITCH*slot+dx,h,4,8),1.3,steps=2)
          for slot in [1,2] for dx in (-4,3.7) for h in range(17,110,14)]
 rear_bracket(card, seat, keep, steel, metal, black, pcb,
-             [('dp',20),('dp',43),('hdmi',66),('hdmi2',89)], vents, slots=3)
+             [('hdmi',20),('hdmi2',43),('dp',66),('dp',89)], vents, slots=3)
 
 # The visible backplate includes the large grille beyond the PCB and a cutout above the dual 8-pin pair.
 window=rounded(rect(plate_x+261,cy,102,91),6)
@@ -82,7 +82,7 @@ for x in [plate_x+8,plate_x+108,plate_x+209]:
 for name, x in [('SAPPHIRE',62),('RADEON',236)]:
     label('Top edge',name,4.8,(plate_x+x,high+.022,47),red,face,(-90,0,0))
 for number,x in enumerate(socket_x):
-    auxiliary_power(card,seat,steel,black,x,-6,121,'gpu.pcie8' if number==0 else 'gpu.pcie8b')
+    auxiliary_power(card,seat,steel,black,x,-6,121,'gpu.pcie8' if number==0 else 'gpu.pcie8b', backplate_latch=True)
 # Both the I/O bracket and its anti-sag support share the three expansion-slot fasteners.
 empty('SLOT_gpu.support',(0-seat_x,0,0),parent=seat)
 export_card(out,preview,seat,keep,plate_x+147,high-2.8,1.65,-front+2.0)

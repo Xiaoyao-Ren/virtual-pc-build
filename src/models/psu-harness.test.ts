@@ -2,9 +2,20 @@ import { expect, it } from 'vitest'
 import { buildContent, type BuildSelection } from '../content/builds'
 import { defaultSelection, flagshipSelection, gamingSelection } from '../content/catalog'
 import { completeState } from '../engine/presets'
+import { activeDepartureMm } from '../scene/cable'
 import { loadBuild } from './build-fixture'
 import { firstObstruction, harnessPath, solidMeshes } from './harness-fixture'
 import { wireCrossing } from './wire-crossing'
+
+it.each(['rtx5070fe', 'rtx5090fe'] as const)('uses the PSU orientation for the %s EPS boot departure', gpu => {
+  const content = buildContent({ ...flagshipSelection, gpu })
+  const state = completeState(content)
+  const tether = content.parts.find(part => part.id === 'epsCpu')!.tether!
+  state.placements.psu.rotation = 0
+  expect(activeDepartureMm(tether, state)).toBe(11)
+  state.placements.psu.rotation = 180
+  expect(activeDepartureMm(tether, state)).toBe(5)
+})
 
 const configurations: BuildSelection[] = [
   { ...defaultSelection, storage: 'evo870' }, gamingSelection,

@@ -20,7 +20,7 @@ Blender 的 +Z 朝上。导出沿用 glTF 的默认 Y 向上转换，Blender 的
 
 ### DDR5 内存
 
-内存以金手指接合面为底面，长轴为 X。**a 端在 DIMM 局部 +X，b 端在 −X。** 本板四槽的 a 端均有活动卡扣。判断手指按在哪一端时，使用 `HANDLE_dimm.body` 的局部 X，正向外侧三分之一为 end-a，负向外侧三分之一为 end-b。
+内存以金手指接合面为底面，长轴为 X。**a 端在 DIMM 局部 +X，b 端在 −X。** B650 和 Z790 四槽的 a 端均有活动卡扣，长触点排朝 a 端。隔键在局部 X = −1.425 mm，靠板底固定端。判断手指按在哪一端时，使用 `HANDLE_dimm.body` 的局部 X，正向外侧三分之一为 end-a，负向外侧三分之一为 end-b。
 
 层级为 `PART_ROOT → PIVOT_dimm.lift → PIVOT_dimm.tiltA → PIVOT_dimm.tiltB → HANDLE_dimm.body`。把手原点在底边中心，轴与零件根节点平行。两支点在底面距中心 ±66.675 mm。两端均松时整体沿 Y 抬高 4 mm。仅 a 端到底时，绕 tiltA 的 Z 轴转 −1.719°，将 b 端抬高 4 mm。仅 b 端到底时则绕 tiltB 转 +1.719°。
 
@@ -237,7 +237,7 @@ PULSE 16 GB OC（11350-03-20G）的正投影图给出两个高度。从护罩底
 | --- | --- |
 | PULSE 显示输出 | 两个 HDMI 槽位在显卡落座轴下，分别为 (−94, 22, 9)、(−94, 53, 9)，局部 +Y 均沿显卡 −X。上部开孔为 DisplayPort。 |
 | PULSE 整机后扇线 | 后扇线接 CHA_FAN3/4 时，经新的 `ROUTE_case.rearFanGpuHigh` 越过背板，机箱局部为 (+20.25, 203, 40)。原版卡沿用 (+20.25, 195, 60)。 |
-| PULSE 8 针供电 | `SLOT_gpu.pcie8` 在 (+46.5, 101.55, 6)，基准取插到底的 6+2 芯柱端面，口沿比基准高 8.95 mm。 |
+| PULSE 8 针供电 | `SLOT_gpu.pcie8` 在 (+46.5, 101.55, 6)，基准取插到底的 6+2 芯柱端面，口沿比基准高 8.95 mm。两款 PULSE 的弹扣均朝 PCB 背板缺口，八格键位与插头随扣侧定向。 |
 | RM1000x 2024 模组端 | 从正视图左上角向右、向下读数。CPU/PCIe 六座从左至右、从上至下编号，两排中心分别为 (99, 22)、(116, 22)、(135, 22) 与 (99, 43)、(116, 43)、(135, 43)。五个 SATA/PATA 线束座的横坐标为 13、27、42、57、72，高度均为 41。18+10、原生 12V-2x6、AC 入口和安装框沿用同代 RMx 基准。 |
 
 RM1000x 接口排列及卡扣朝向依据厂商正视图估算。模型支持 18+10、六个 CPU/PCIe 座、一个原生 16 针座和五个 SATA/PATA 模组座。[CORSAIR 模组面正视图](https://d1q3zw97enxzq2.cloudfront.net/images/RM1000x_RENDERS_10_NTz92Kn.width-540.format-webp.webp)
@@ -246,15 +246,25 @@ North 玻璃板闭合时，按导出网格沿玻璃法线测量，PULSE 护罩�
 
 ## RTX 5070 Founders Edition 与 PULSE RX 9070 XT
 
-**RTX 5070 FE。** NVIDIA 产品规格标明卡长 242 mm、宽 112 mm、双槽。R2 快速指南第 2 页另列装机所需净空 244 × 112 × 41 mm，并建议在风扇进风面前方再留一个槽位。第 5–7 页给出一个顶边 16 针座、一个 HDMI、三个 DP 和拆除两片相邻挡片的图示。模型取约 40 mm 的双槽散热器厚度。风扇直径、交叉金属外框的开窗、插座凹进量和约 30° 的倾角按产品图估算。复用 FE 构件时，散热器轮廓和风扇按此卡调整，PCIe 金手指、挡板孔距和 16 针端子的尺寸保持一致。[NVIDIA 产品规格与图片](https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5070-family/) · [RTX 5070 FE R2 安装指南](https://www.nvidia.com/content/geforce-gtx/geforce-rtx-5070-user-guide-r2.pdf)
+**RTX 5070 FE。** NVIDIA 产品规格标明卡长 242 mm、宽 112 mm、双槽。R2 快速指南第 2 页另列装机所需净空 244 × 112 × 41 mm，并建议在风扇进风面前方再留一个槽位。第 5–7 页给出一个顶边 16 针座、一个 HDMI、三个 DP 和拆除两片相邻挡片的图示。模型取约 40 mm 的双槽散热器厚度。风扇直径、交叉金属外框的开窗、插座凹进量和约 30° 的倾角按产品图估算。两把风扇各七叶。挡板侧鳍片向机尾出风，背面有封板。卡尾一组前后贯通。PCIe 金手指、挡板孔距和 16 针端子的尺寸保持一致。[NVIDIA 产品规格与图片](https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5070-family/) · [RTX 5070 FE R2 安装指南](https://www.nvidia.com/content/geforce-gtx/geforce-rtx-5070-user-guide-r2.pdf)
 
-**PULSE RX 9070 XT，11348-03-20G。** 蓝宝石正投影尺寸图标出护罩长 320 mm、高 120.25 mm、厚 61.6 mm。从金手指底边到护罩顶边为 133 mm。挡板横跨三个扩展槽，背面有两个 HDMI、两个 DP，卡顶有两只 8 针座。模型按照片比例把两座中心放在距挡板面约 159、181 mm 处。22 mm 中心距、三把风扇的中心位置、尾部背板开窗和鳍片间距均为估算值。[蓝宝石尺寸图](https://media.cdn.sapphiretech.com.cn/-/media/sites/sapphire/components/picture-gallery/dimensions/9000-series/9070xt_pulse_dimension_1920x1060.ashx) · [产品图册与接口规格](https://www.sapphiretech.com/en/consumer/pulse-radeon-rx-9070-xt-16g-gddr6)
+**PULSE RX 9070 XT，11348-03-20G。** 蓝宝石正投影尺寸图标出护罩长 320 mm、高 120.25 mm、厚 61.6 mm。从金手指底边到护罩顶边为 133 mm。挡板横跨三个扩展槽，从定位舌到折耳依次是 HDMI、HDMI、DP、DP。卡顶两只 8 针座的卡钩均朝背板缺口。模型按照片比例把两座中心放在距挡板面约 159、181 mm 处。22 mm 中心距、三把风扇的中心位置、尾部背板开窗和鳍片间距均为估算值。[蓝宝石尺寸图](https://media.cdn.sapphiretech.com.cn/-/media/sites/sapphire/components/picture-gallery/dimensions/9000-series/9070xt_pulse_dimension_1920x1060.ashx) · [产品图册与接口规格](https://www.sapphiretech.com/en/consumer/pulse-radeon-rx-9070-xt-16g-gddr6)
 
 **随卡 L 形托架。** 蓝宝石安装示意图显示短臂沿机尾排列三个固定点，长臂平行显卡下缘，尾端旋钮可沿长槽调节，并以软垫托住卡框。模型中三枚机尾螺丝穿过托架与挡板折耳，孔中心按标准扩展槽间距 20.32 mm 对齐。长臂约 248 mm、板厚 1.25 mm、滑槽和软垫尺寸均按图估算。装配检查验证托点落在护罩外沿，避开风扇转动区域。[蓝宝石随卡托架安装图](https://media.cdn.sapphiretech.com.cn/-/media/sites/sapphire/components/productattractive/rx9000/pulse/product_attractive_config_pulse_lshape_bracket_822x638.ashx) · [显卡与托架网格检查](../src/models/graphics-options.test.ts)
 
 按 RM850x / RM1000x 2024 随附线材的标称长度计算可达距离。主板 24 针 610 mm、CPU 4+4 针 750 mm、PCIe 6+2 针和原生 12V-2x6 各 650 mm。North 与 North XL 的 ATX 托盘和穿线孔给出布线位置。演示中的卡线点、束线直径和分叉形状取自简化模型。翻转电源时，靠近模组面的线束随插座换到另一组经过点。[CORSAIR 原厂 RMx 线材表](https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/rmx-atx-31-psus-cable-compatibility/) · [North 官方规格](https://assets.fractal-design.com/files/uxzbxy2o/production/23a01a08f4b1cecd7b3efda20f85d8dcee09d891.pdf#page=6) · [North XL 托盘图](https://assets.fractal-design.com/files/uxzbxy2o/production/b9da6c6ccec21bb0859a91f1f2f5c424048391d1.pdf#page=16)
 
-PULSE RX 9070 XT 中间叶轮的叶片弯向与两侧相反，模型据官方正面照片推定相对旋向。排扇按 NAUTILUS RS 手册串接并接入主板风扇接口，冷头接 CPU_FAN。开机时的慢转用于观察各把风扇是否有供电，具体温控曲线和转速作了简化。[PULSE 正面产品照](https://media.cdn.sapphiretech.com.cn/-/media/sites/sapphire/pim/product-images/11348_03_rx9070xt_pulse_16ggddr6/rx9070xt_pulse_photo_c01_800x500.ashx?v=c0e23daa79d4428eaa10f5b1da50082e) · [CORSAIR NAUTILUS RS 安装指南](https://www.corsair.com/us/en/explorer/diy-builder/cpu-coolers/nautilus-240-360-rs/)
+PULSE RX 9070 XT 中间叶轮的叶片弯向与两侧相反，模型据官方正面照片推定相对旋向。演练在显卡正确供电时用慢转展示旋向。真卡轻载可停扇，排查供电要断电后检查两端插头。第一代 NAUTILUS RS（CW-9060088-WW / CW-9060089-WW）的泵接 CPU_FAN。第二排扇接第一扇的四位三针支路，再由第一扇接 CPU_OPT。360 的第三扇单接 CHA_FAN1。开机时的慢转用于观察各把风扇是否有供电，具体温控曲线和转速作了简化。[PULSE 正面产品照](https://media.cdn.sapphiretech.com.cn/-/media/sites/sapphire/pim/product-images/11348_03_rx9070xt_pulse_16ggddr6/rx9070xt_pulse_photo_c01_800x500.ashx?v=c0e23daa79d4428eaa10f5b1da50082e) · [CORSAIR NAUTILUS RS 安装指南](https://www.corsair.com/us/en/explorer/diy-builder/cpu-coolers/nautilus-240-360-rs/)
+
+水冷的两根密闭软管按 240 套件 400 mm、360 套件 450 mm 建模。先固定冷头时，冷排从主侧开口越过侧框，再在箱内对正顶架。动画中的初始支位、转角、C/E/F 的绝对尺寸及压紧档数用于演示。软管、带扇冷排、VRM 和内存的碰撞按导出的实体检查。机箱集线器线长按 450 mm 估算。[NAUTILUS 尺寸表](https://www.corsair.com/us/en/explorer/diy-builder/cpu-coolers/corsair-nautilus-rs-and-rs-argb-aios-everything-you-need-to-know/) · [机箱与套件参照](content/reference-products.md#nautilus-rs-顶置水冷与-north-xl)
+
+原生 12V-2x6 两端从插壳出线处留约 30 mm，随后缓弯。5090 FE 的 36 mm 是显卡外侧额外走线净空。5070 FE 合板前检查线束是否受压。两端四个小孔中，S3/S4 内的金属母端分别传递 SENSE0/SENSE1，告知显卡可用功率。模型保留其余两个孔位的塑壳。[CORSAIR 弯线说明](https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/is-bending-a-12v-2x6-cable-bad/) · [Intel 表 5-10](https://cdrdv2-public.intel.com/613768/613768_2.11.pdf#page=68) · [RTX 5090 规格](https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/)
+
+## SATA 接口与可拆盘架
+
+正对盘尾、标签朝上，左边是 15 针供电，右边是 7 针数据。两段 L 形舌的短边都指向中缝。两口整体中心相对盘体中线向左偏，2.5 英寸盘为 4.80 mm，DM008 为 20.68 mm。Z790 朝上的 SATA6G_3/4 从主板元件面看在左端下折。RMx 的 SATA/PATA 模组头有六根独立绝缘芯柱，电源座扣窗朝下。模组插头的倒角和扣窗尺寸按照片估算。[SATA-IO 图 27–28](https://sata-io.org/system/files/specifications/SerialATA_Revision_3_5_Gold.pdf#page=99) · [Seagate 图 2](https://www.seagate.com/content/dam/seagate/migrated-assets/www-content/product-content/barracuda-fam/barracuda-new/en-us/docs/100817550n.pdf#page=18) · [华硕 Z790 手册](https://dlcdnets.asus.com/pub/ASUS/mb/LGA1700/TUF_GAMING_Z790-PLUS_WIFI/E21279_TUF_GAMING_Z790-PLUS_WIFI_UM_WEB.pdf#page=24) · [RM850x Type 4 实物接头](https://www.technewstoday.com/wp-content/uploads/2023/07/connecting-sata-on-psu-side.webp)
+
+2.5 英寸托架在机尾侧设手拧螺丝，对侧有两只定位耳。3.5 英寸 A 位托架的锁耳平贴箱底，螺丝从上方拧入。减震胶垫从宽口进入，环槽卡在窄部。DM008 两侧各有三个盲孔，孔轴高出盘底 6.35 mm。此架用每侧相距 101.60 mm 的外侧两孔。模型螺纹段拧入约 2.6 mm，手册上限为 3.56 mm。托架折边、胶垫和螺钉的肩部尺寸为估算。[North 盘架安装图](https://assets.fractal-design.com/files/uxzbxy2o/production/6f9ccb3a36843c7b3e696a62dfa5e7370db78da7.pdf#page=19) · [Seagate §3.4](https://www.seagate.com/content/dam/seagate/migrated-assets/www-content/product-content/barracuda-fam/barracuda-new/en-us/docs/100817550n.pdf#page=18)
 
 ## 开机、外部线头与显示器
 

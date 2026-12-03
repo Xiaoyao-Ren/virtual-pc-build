@@ -22,8 +22,8 @@ export const cpus = {
 
 export const coolers = {
   ba120: { name: 'Thermalright BA120 SE', detail: '单塔风冷' },
-  nautilus240: { name: 'CORSAIR NAUTILUS 240 RS', detail: '顶置 240 mm 水冷' },
-  nautilus360: { name: 'CORSAIR NAUTILUS 360 RS', detail: '顶置 360 mm 水冷' },
+  nautilus240: { name: 'CORSAIR NAUTILUS 240 RS', detail: '顶置 240 mm 水冷 · CW-9060088-WW' },
+  nautilus360: { name: 'CORSAIR NAUTILUS 360 RS', detail: '顶置 360 mm 水冷 · CW-9060089-WW' },
 } as const
 
 export const memories = {
@@ -127,7 +127,7 @@ export function configurationProblems(selection: BuildSelection) {
     problems.push({ reason: cpus[selection.cpu].name + ' 与所选主板的处理器插座不匹配。', label: '使用配套主板', change: { platform: matching } })
   }
   if (chassis === 'north' && cooler === 'nautilus360') problems.push({
-    reason: '标准 North 的顶部支持 240 mm 冷排。360 mm 排体需要 North XL 的顶架。',
+    reason: '标准 North 顶置最大 240 mm，排宽上限 122 mm，相关主板元件限高 35 mm。North XL 顶置 360 mm 时排宽上限 137 mm。',
     label: '改用 240 mm 水冷', change: { cooler: 'nautilus240' }, alternative: { label: '换用 North XL', change: { chassis: 'northxl' } },
   })
   if (gpu === 'rtx5090fe') {

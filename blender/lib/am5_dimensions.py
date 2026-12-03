@@ -2,7 +2,10 @@
 CPU_KEY_X = -2.9  # Estimated from the package, offset towards pin one.
 DIMM_WIDTH = 133.35
 DIMM_HEIGHT = 31.25
-DIMM_KEY_X = 68.10 - DIMM_WIDTH / 2  # Kingston front view, measured from the left.
+# +X on the installed module points to the board-top latch. The KVR data
+# sheet measures the opposite direction on the populated face.
+DIMM_KEY_X = DIMM_WIDTH / 2 - 68.10
+DIMM_FINGER_X = [63.45 - i * .85 for i in range(75)] + [-5.50 - i * .85 for i in range(69)]
 DIMM_KEY_WIDTH = 1.50
 DIMM_KEY_DEPTH = 3.85
 

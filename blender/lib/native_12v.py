@@ -46,6 +46,12 @@ def build(part, outlet, straight):
         slab('Female power contact', rect(x,y,1.37,1.37), -6.3, 5.8, tin, handle, holes=[rect(x,y,.86,.86)])
     slab('Four-contact sideband nose', rect(0,-3.65,8.75,1.11), -6.2, 6.2, polymer, handle,
          holes=[rect((i-1.5)*2,-3.65,.67,.58) for i in range(4)])
+    # Intel fig. 5-7 / table 5-10: S4, S3 are the left two positions
+    # looking into the header with the sideband row below the power cells.
+    for x in (-3, -1):
+        slab('Female sense contact', rect(x,-3.65,.64,.55), -5.95, 5.75, tin, handle,
+             holes=[rect(x,-3.65,.43,.37)])
+        cylinder('Sense wire', .41, straight-12, (x,-3.22,(straight+12)/2), mat=wire, parent=head, sides=10)
     # Flexible catch, its hook enters the latch window above the receptacle.
     box('Latch lever', (5.2,.66,14.0), (0,6.17,1.95), .14, polymer, handle)
     box('Latch bridge', (5.2,1.4,2.6), (0,5.67,8.7), .13, polymer, handle)

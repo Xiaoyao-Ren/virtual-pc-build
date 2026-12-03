@@ -23,8 +23,13 @@ import { withSourceMap } from '../source-map'
 export const liquidSources: SourceDef[] = [
   [
     'corsair.nautilus360',
-    'CORSAIR NAUTILUS RS 无灯版安装手册 · Intel、AMD 扣具及接线',
+    'CORSAIR CW-9060088-WW / CW-9060089-WW · Intel、AMD 扣具及接线',
     'https://www.corsair.com/us/en/explorer/diy-builder/cpu-coolers/nautilus-240-360-rs/',
+  ],
+  [
+    'corsair.nautilus.new',
+    'CORSAIR CW-9061060-WW 单型号安装手册',
+    'https://www.corsair.com/us/en/explorer/diy-builder/cpu-coolers/nautilus-360-rs/',
   ],
   [
     'corsair.rs120',
@@ -67,6 +72,8 @@ const pumpOff = [
 ]
 // Route the XL hub across the bottom edge of the installed board, below the GPU.
 const hubSlot = (aio: LiquidKit) => (!aio.intel && aio.isXL ? 'mb.fan.CHA_FAN3' : 'mb.fan.CHA_FAN2')
+export const xlLoad =
+  '总线从本板一个 1 A 针座取电。三把前扇共 0.72 A，剩 0.28 A。再接 0.37 A 的后扇会到 1.09 A，后扇单独上板。总线长度按 450 mm 估算，理线点仅示例。'
 const fanOneOn = inSlot('frontFanUpperPlug', 'case.frontFan.chain')
 const rearSlot = (aio: LiquidKit) => (!aio.intel && aio.isXL ? 'mb.fan.CHA_FAN4' : 'mb.fan.CHA_FAN3')
 const open = ['s.casePanelScrews', 's.casePanelOff']
@@ -109,7 +116,12 @@ function buildSteps(content: Content, aio: LiquidKit) {
         })
         break
       case 's.frontFanChain':
-        if (!aio.isXL) steps.push(step)
+        if (!aio.isXL)
+          steps.push({
+            ...step,
+            body: '本演练将上前扇的四孔头插入下前扇线上的串接座。对准两道导轨，握硬壳推到底。',
+            variantNote: '机箱原配风扇线长各按 500 mm 估算。',
+          })
         break
       case 's.atx24Mb':
         // Look in from the lower edge of the board, past the two installed hoses.
@@ -124,7 +136,7 @@ function buildSteps(content: Content, aio: LiquidKit) {
         break
       case 's.frontFanHeader':
         if (!aio.isXL) {
-          steps.push({ ...step, guidedSolution: undefined })
+          steps.push({ ...step, guidedSolution: undefined, variantNote: '本演练将这组前扇接 CHA_FAN2。' })
           break
         }
         steps.push({
@@ -133,16 +145,25 @@ function buildSteps(content: Content, aio: LiquidKit) {
           body:
             '把 North XL 集线器的总线接到底边的 ' +
             hubSlot(aio).split('.').pop() +
-            '。三把前扇共享调速，只有 FAN1 回报转速。每把 0.24 A，合计 0.72 A。',
+            '。三把前扇共享调速，只有 FAN1 回报转速。' +
+            xlLoad,
           after: ['s.fpHda'],
           done: all(fanOneOn, hubOn),
           solution: [put('frontFanLowerPlug', hubSlot(aio))],
           guidedSolution: [
             { when: not(fanOneOn), action: put('frontFanUpperPlug', 'case.frontFan.chain') },
-            { when: not(hubOn), action: put('frontFanLowerPlug', hubSlot(aio)), framing: 'detail', shot: {
-              kind: 'detail', anchor: hubSlot(aio), secondAnchor: 'case:ROUTE_case.hubExit', offset: [0, .004, 0],
-              lens: { span: .085, distance: .52, polar: .23, azimuth: Math.PI },
-            } },
+            {
+              when: not(hubOn),
+              action: put('frontFanLowerPlug', hubSlot(aio)),
+              framing: 'detail',
+              shot: {
+                kind: 'detail',
+                anchor: hubSlot(aio),
+                secondAnchor: 'case:ROUTE_case.hubExit',
+                offset: [0, 0.004, 0],
+                lens: { span: 0.085, distance: 0.52, polar: 0.23, azimuth: Math.PI },
+              },
+            },
           ],
           sources: aio.fanRefs,
           variantNote: undefined,
@@ -336,7 +357,11 @@ function coolingPost(steps: StepDef[], aio: LiquidKit): PostRuleDef[] {
       demo,
       repairStep: [
         ...openCaseForRepair,
-        ...(Array.isArray(repair) ? repair : [repair]).map((id) => ({ when: not(steps.find((s) => s.id === id)!.done), step: id })),
+        ...(id === 'RadiatorMount' ? [{ when: inSlot('topPanel', 'case.top'), step: 's.aioTop' }] : []),
+        ...(Array.isArray(repair) ? repair : [repair]).map((id) => ({
+          when: not(steps.find((s) => s.id === id)!.done),
+          step: id,
+        })),
       ],
       sources: aio.manual,
     }
@@ -362,7 +387,13 @@ function coolingPost(steps: StepDef[], aio: LiquidKit): PostRuleDef[] {
       '冷排或排扇的固定件尚未就位。',
       '断电取下顶盖。检查每把排扇的长螺丝，以及冷排顶架上的短螺丝和垫片。',
       ['s.aioFan1', 's.aioFan2', ...(aio.fanCount === 3 ? ['s.aioFan3'] : []), 's.aioRadiator', 's.aioRadiatorScrews'],
-      withFault(put('topPanel', 'case.topDesk'), doAction('rad.short1.to0')),
+      withFault(
+        doAction('aio.slideTop'),
+        put('topPanel', 'case.topDesk'),
+        doAction('rad.short1.to0'),
+        put('topPanel', 'case.top'),
+        doAction('aio.lockTop'),
+      ),
     ),
     stop(
       'PumpLead',
@@ -377,7 +408,7 @@ function coolingPost(steps: StepDef[], aio: LiquidKit): PostRuleDef[] {
       not(all(...aio.feeds)),
       '冷排风扇的 PWM 线尚未接齐。',
       aio.fanCount === 3
-        ? '断电后检查第二把风扇的串接头，并核对 0.8 A 和 0.4 A 两组的主板插头。'
+        ? '断电。沿第二扇的四孔 PWM 插头，确认它插在第一扇的串接端。再检查第一扇到 CPU_OPT、第三扇到 CHA_FAN1 的两路插头。'
         : '检查第二扇至第一扇的串接头，再检查第一扇至 CPU_OPT 的总线。',
       's.aioFanLeads',
       withFault(remove(aio.fanLeads.at(-1)!)),
@@ -427,6 +458,9 @@ export function withNorthXLLiquid(content: Content, aio: LiquidKit = defaultKit)
           },
         }
       }
+      if (!aio.isXL && rule.id === 'post.chaFanEmpty')
+        return { ...rule, demo, sources: aio.fanRefs,
+          explanation:'本演练把两把前扇串接到 CHA_FAN2。断电后检查下扇上板端和下扇线上的串接座。分别目视两把前扇，再查选装后扇的独立插头。' }
       if (aio.isXL && rule.id === 'post.chaFanEmpty')
         return {
           ...rule,
@@ -441,7 +475,8 @@ export function withNorthXLLiquid(content: Content, aio: LiquidKit = defaultKit)
             { when: not(fanOneOn), message: '集线器 FAN1 上的前扇未连接。' },
             { when: all(rearMounted, not(rearPowered)), message: '后扇未连接。' },
           ],
-          explanation: '检查前扇集线器总线和 FAN1 的测速插头，再检查选装后扇的独立插头。',
+          explanation:
+            '逐把目视三把前扇。全停先查总线上板端，只有上扇停则查集线器 FAN1。主板只读取 FAN1 转速。另查选装后扇的独立插头。',
           sources: aio.fanRefs,
         }
       return { ...rule, demo }

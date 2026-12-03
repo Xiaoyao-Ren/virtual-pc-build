@@ -52,7 +52,7 @@ function Readout({ timeline, content, repair, confirmF1, displayNote }: {
       <li key={led} data-led={led} aria-current={lit === led ? 'step' : undefined}>{led}</li>)}</ol>
     {post.fatal?.id === 'post.noAc' && <p>主机没有获得启动所需的电源。</p>}
     {post.outcome === 'no-post' && <p>本次故障的风扇转动状态未模拟。</p>}
-    {post.outcome === 'ok' || post.outcome === 'no-display' ? <p>已接线并固定的风扇以慢速演示。显卡风扇随供电启停，转速与温控策略为简化示意。</p> : null}
+    {post.outcome === 'ok' || post.outcome === 'no-display' ? <p>已接线并固定的风扇以慢速演示。本演练让已接妥供电的显卡风扇慢转，方便观察。真机轻载时可停扇，不能单靠风扇判断供电是否正常。</p> : null}
     {training && <div role="status">
       <p>首次或更换内存配置后可能较久无画面，请先等待。</p>
       <small>本演练的训练黄灯和时长均为示意。</small>

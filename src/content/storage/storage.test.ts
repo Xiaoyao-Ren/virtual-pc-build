@@ -4,6 +4,7 @@ import { applyAction } from '../../engine/apply'
 import { completeState, demoState, stateForStep } from '../../engine/presets'
 import { evaluatePost } from '../../engine/post'
 import { deserializeState, serializeState } from '../../engine/serialize'
+import { stepGuidance } from '../../scene/step-guidance'
 import { currentGuideStep } from '../../app/store'
 import { buildContent } from '../builds'
 import { type BuildSelection } from '../catalog'
@@ -109,4 +110,69 @@ it('disconnects the seated SATA board end before lifting the motherboard in the 
   }
   expect(unplugged).toBe(true)
   expect(evalCond(rule.when, state)).toBe(false)
+})
+
+it.each(['pulse9060xt', 'pulse9070xt', 'rtx5070fe'] as const)(
+  'GC12 keeps the case stationary until every bracket screw on %s is tight', (gpu) => {
+    const c = buildContent({ ...base, gpu, storage: 'lm048' })
+    const two = gpu !== 'pulse9070xt'
+    const loose = stateForStep(c, two ? 's.gpuScrews' : 's.gpuSupport')
+    for (const upright of [false, true]) {
+      const turn = { type: 'do' as const, action: upright ? 'storage.lower' : 'storage.stand' }
+      let state: BuildState = { ...loose, flags: { ...loose.flags, 'storage.upright': upright } }
+      const rows = two ? [2, 3] : [2, 3, 4]
+      for (const row of rows) {
+        expect(applyAction(c, state, turn)).toMatchObject({ ok: false, reason: expect.stringContaining('托住显卡') })
+        for (const n of [1, 2]) state = action(c, state, 'case.pciScrew' + row + '.to' + n)
+      }
+      expect(applyAction(c, state, turn).ok).toBe(true)
+    }
+  },
+)
+
+it.each(['lm048', 'dm008'] as const)('GC23 checks the lock only on the loaded %s tray in its bay', (storage) => {
+  const c = buildContent({ ...base, storage })
+  const loose = stateForStep(c, 's.sataLockOn')
+  const close = { type: 'place' as const, part: 'sataSteel', slot: 'case.steel', rotation: 0 } as const
+  for (const attempt of [close, { type: 'do', action: 'storage.lower' } as const]) {
+    expect(applyAction(c, loose, attempt)).toMatchObject({ ok: false, reason: expect.stringContaining('扶稳托架') })
+  }
+  for (const upright of [false, true]) {
+    const state = { ...loose, flags: { ...loose.flags, 'storage.upright': upright } }
+    const rotation = upright ? 'storage.lower' : 'storage.stand'
+    expect(applyAction(c, state, { type: 'do', action: rotation })).toMatchObject({ ok: false, reason: expect.stringContaining('扶稳托架') })
+    const hint = c.gestures.find(g => g.id.startsWith(rotation + '.blocked.') && evalCond(g.when, state))
+    expect(hint?.wrongHint).toContain('锁好托架螺丝')
+  }
+  expect(applyAction(c, action(c, loose, 'carrier.lock.to1'), close).ok).toBe(true)
+  expect(applyAction(c, stateForStep(c, 's.sataTrayIn'), close).ok).toBe(true)
+})
+
+it.each([
+  { ...base, gpu: 'rtx5070fe', storage: 'lm048' },
+  { platform: 'z790', gpu: 'rtx5090fe', psu: 'rm1000x', storage: 'nm790-evo870' },
+] as const)('GC06 preserves all $storage drives in either partial native plug preset', selection => {
+  const c = buildContent(selection)
+  for (const side of ['Psu', 'Gpu']) {
+    const rule = c.postRules.find(r => r.id === 'post.native' + side + 'Partial')!
+    const bad = demoState(c, rule.demo)
+    expect(evaluatePost(c, bad)).toMatchObject({ outcome: 'paused', fatal: { id: rule.id } })
+    const detected = (state: BuildState) => c.bios!.storage.filter(d => evalCond(d.detected, state)).map(d => d.model)
+    const allModels = c.bios!.storage.map(d => d.model)
+    expect(detected(bad)).toEqual(allModels)
+    let state = action(c, action(c, bad, 'power.switchOff'), 'power.acOut')
+    for (let tick = 0; tick < 160; tick++) {
+      const step = currentGuideStep({ content: c, build: state, guideOn: true, repairRule: evalCond(rule.when, state) ? rule : null })
+      const arrows = stepGuidance(c, state, step).arrows
+      const pending = step?.solution.find(a => a.type === 'do' ? (arrows.length ? arrows.some(g => g.stage.action === a.action) : applyAction(c, state, a).ok) :
+        a.type === 'remove' ? !!state.placements[a.part] : state.placements[a.part]?.slot !== a.slot)
+      expect(pending, step?.id).toBeDefined()
+      const moved = applyAction(c, state, pending!)
+      if (!moved.ok) throw Error(step?.id + ' / ' + moved.reason)
+      state = moved.state
+      if (pending?.type === 'do' && pending.action === 'power.button') break
+    }
+    expect(evaluatePost(c, state)).toMatchObject({ outcome: 'ok', screen: 'bios' })
+    expect(detected(state)).toEqual(allModels)
+  }
 })

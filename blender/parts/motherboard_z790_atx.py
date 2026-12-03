@@ -4,7 +4,7 @@ Connector centres scaled from the 244 × 305 mm drawing. Armour is simplified.
 
 import sys
 from pathlib import Path
-from math import pi
+from math import cos, pi, radians, sin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import motherboard_am5_atx as b
@@ -192,15 +192,18 @@ def intel_socket():
     box('Retention tab stem', (2.3, 4, 6.5), (-23, 26, 5.6), 0.34, alloy, mech)
     box('Lever catch', (6.6, 4, 1.5), (-25.8, 26, 8.95), 0.28, alloy, mech)
     sleeve = empty('PIVOT_mb.socket.leverSleeve', (-27, 36, -0.4), parent=lever)
+    # The opening clears the wire sideways along the full grip length.
+    # The mouth and wall thickness are teaching-model estimates.
+    angles = [radians(70 + i * 220 / 24) for i in range(25)]
+    profile = [(r * cos(a), r * sin(a)) for r, arc in [(1.6, angles), (1.04, reversed(angles))] for a in arc]
     tube = slab(
         'HANDLE_mb.socket.leverSleeve',
-        circle(0, 0, 1.6, 16),
+        profile,
         -12,
         24,
         gray,
         sleeve,
         0.12,
-        holes=[circle(0, 0, 1.04, 16)],
     )
     tube.rotation_euler.x = pi / 2
 
@@ -313,12 +316,21 @@ def storage():
     frame.location = (new.x + old.x, new.y + old.y, 0)
     for obj in additions:
         obj.parent = frame
-    for x, row in [(165, 236), (143, 264), (155, 264)]:
-        box('Additional M.2 connector', (5.4, 22.3, 3.3), at(x, row, 3.25), 0.32, black, root)
-    for x, row, width in [(116, 236, 110), (125, 264, 212)]:
-        island_ = island('Chipset M.2 cooling', x, row)
-        slab('Aluminium heat spreader', rounded(rect(0, 0, width, 19), 2), 2.5, 5.1, iron, island_, 0.38)
-        flat('Machined stripes', [rect(0, u, width - 7, 0.45) for u in (-7, -5.6, 5.8)], 7.61, alloy, island_)
+    # M.2_2 is bare. Its left-facing mouth and the 2242/2260/2280 rings
+    # remain visible above the one long M.2_3/4 cover.
+    mouth = island('M.2_2 exposed socket', 165, 236)
+    box('M.2_2 floor', (5.4, 22.3, 1.1), (0, 0, 2.15), .15, black, mouth)
+    box('M.2_2 roof', (5.4, 22.3, 1), (0, 0, 4.65), .15, gray, mouth)
+    box('M.2_2 back', (1.2, 22.3, 2), (2.1, 0, 3.45), .15, black, mouth)
+    for length in (42, 60, 80):
+        slab('M.2_2 fixing ring', circle(-length, 0, 3), 1.62, 2.1, steel, mouth,
+             holes=[circle(-length, 0, 1.4)])
+        label('M.2 length', '22' + str(length), 1.65, (-length-2.5, -5.2, 1.72), silk, mouth)
+    for x in (143, 155):
+        box('Additional M.2 connector', (5.4, 22.3, 3.3), at(x, 264, 3.25), .32, black, root)
+    cover = island('Chipset M.2 cooling', 125, 264)
+    slab('Aluminium heat spreader', rounded(rect(0, 0, 212, 19), 2), 2.5, 5.1, iron, cover, .38)
+    flat('Machined stripes', [rect(0, u, 205, .45) for u in (-7, -5.6, 5.8)], 7.61, alloy, cover)
     pch = island('Z790 chipset heatsink', 201, 215)
     outline = [(-20, -19), (-14, -24), (17, -24), (22, -16), (22, 20), (16, 24), (-19, 24)]
     slab('PCH cooler', outline, 2.3, 8.6, iron, pch, 0.62)
@@ -331,7 +343,7 @@ def storage():
         b.board_port(root, number, at(x, row, 5.45 if side else 8.5), side, black, gold, silk)
 
 
-b.board_blank(CX, ROW, 39, 39)
+b.board_blank(CX, ROW, 39, 39, alternate_pitch=75)
 intel_socket()
 for name, x, col in [('A1', 181, black), ('A2', 190, gray), ('B1', 199, black), ('B2', 208, gray)]:
     b.dimm_slot(name, x, col, 85.7)
@@ -350,12 +362,19 @@ for name, row, length in [
     ('PCIEX16(G4)', 284, 90),
 ]:
     b.pcie(name, row, length, False)
-release = island('PCIe Slot Q-Release', 208, 162)
-box('Release base', (12.5, 10.4, 4.3), (0, 0, 3.75), 0.7, black, release)
-cylinder('HANDLE_mb.pcieRelease', 3.45, 5.2, (0, 0, 8.2), mat=gray, parent=release)
-label('Q-Release marking', 'Q-RELEASE', 1.65, at(198, 171, 1.72), silk, root)
+# The press pad lies between B2 and the 19-pin USB header. Its arm turns
+# toward the top slot tail at the round fulcrum (ASUS component-side photo).
+release = island('PCIe Slot Q-Release', 224, 154)
+arm = [(-2.9, 3), (3.5, 3), (3.5, -30.8), (-80, -30.8), (-80, -25.2), (-6.5, -25.2), (-2.9, -21)]
+slab('Q-Release linkage', rounded(arm, .8), 2.1, 2.6, black, release)
+cylinder('Linkage pivot', 4.6, 3.2, (0, -10.4, 6.1), mat=black, parent=release)
+pad = slab('HANDLE_mb.pcieRelease', rounded(rect(0, 0, 7.4, 14.4), .8), 4.8, 3.9, gray, release)
+for y in (-3.8, 0, 3.8):
+    flat('Moulded arrow', [[(-2.8, y+1.8), (0, y-.8), (2.8, y+1.8),
+                            (2.8, y+.5), (0, y-2.1), (-2.8, y+.5)]], 8.72, black, pad)
+label('Q-Release marking', 'Q-RELEASE', 1.65, (-70, -28.7, 4.72), silk, release)
 storage()
-b.board_controllers(led_x=237, led_row=49)
+b.board_controllers(led_layout=[(205, 5.5), (208, 5.5), (211, 5.5), (214, 5.5)])
 battery = island('CMOS cell', 27, 216)
 cylinder('Cell holder', 11.2, 3.5, (0, 0, 3.35), mat=black, parent=battery)
 cylinder('CR2032', 10, 2.2, (0, 0, 5.7), mat=steel, parent=battery)

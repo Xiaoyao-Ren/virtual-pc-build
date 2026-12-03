@@ -3,7 +3,7 @@ from math import cos, pi, radians, sin
 
 import case_dimensions as d
 from common import box, cylinder, empty, export_glb, material, parse_args, render_preview, reset_scene
-from eps_connector import atx_square, keyed_profile
+from eps_connector import peripheral_profile, atx_square, keyed_profile
 from native_12v import receptacle
 from profiles import circle, label, rect, rounded, slab
 
@@ -162,17 +162,19 @@ def build_rmx(watts):
                         # The installed plug is turned 180 degrees about the panel normal.
                         square = atx_square(cols-1-col, 1-row)
                         cavities.append([(px-u, py-v) for u, v in keyed_profile(0, 0, cell, square)])
+                    elif cols == 3:
+                        cavities.append(peripheral_profile(px, py, cell, col, row))
                     else:
                         cavities.append(rect(px, py, cell, cell))
             if cols == 6:  # Native 12V-2x6, four sideband contacts below the power rows.
                 signals = [(x+(i-1.5)*2, y-3.65) for i in range(4)]
                 pins.extend(signals)
                 cavities.extend(rect(px, py, 1.0, .8) for px, py in signals)
-            well = 9.4 if shared or motherboard else 2.8
+            well = 9.4 if shared or motherboard or cols == 3 else 2.8
             slab('Receptacle', outline, -well, well, moulding, panel, holes=cavities)
             slab('Socket well', outline, -well-.3, .3, dark, panel)
             for px, py in pins:
-                pin = 5.1 if shared or motherboard else .4
+                pin = 5.1 if shared or motherboard or cols == 3 else .4
                 box('Contact', (.55, .55, pin), (px, py, -well+pin/2), mat=tin, parent=panel)
         slab('Modular end plate', rounded(rect(0, 0, w, h), 2.5), -1.4, 1, steel, panel, holes=windows)
         if watts == 1000:

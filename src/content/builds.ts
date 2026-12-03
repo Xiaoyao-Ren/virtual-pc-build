@@ -3,13 +3,13 @@ import { withStorage } from './storage'
 import { withPulse9070XT } from './radeon/pulse9070xt'
 import { withProcessorMemory } from './processor-memory'
 import { withIntelPlatform } from './intel/platform'
-import { withCooling } from './liquid/cooling'
+import { withCooling, withXLHubService } from './liquid/cooling'
 import { withBoardWorkingRoom } from './am5/case'
 import { withRTX5090, withRTX5070 } from './geforce/rtx5090'
 import { withNorthFanRouting } from './am5/north-fan-routing'
 import { am5Content } from './am5'
 import { modularSockets } from './am5/cables'
-import { coverScrewInstructions } from './am5/gpu'
+import { coverScrewInstructions, z790GpuInstructions } from './am5/gpu'
 import { modularGuide } from './am5/steps'
 
 import { selectedParts, configurationProblems, graphicsCards, powerSupplies, type BuildSelection } from './catalog'
@@ -19,7 +19,8 @@ const sapphireUrl = 'https://www.sapphiretech.com/en/consumer/pulse-radeon-rx-90
 const rm1000Url = 'https://www.corsair.com/us/en/p/psu/cp-9020271-na/rmx-series-rm1000x-fully-modular-power-supply-cp-9020271-na'
 const pulseSources: SourceDef[] = [
   { id: 'gpu.spec', title: '蓝宝石 PULSE RX 9060 XT OC 16GB · 外形尺寸与辅助供电', url: sapphireUrl, accessed: '2026-12-02' },
-  { id: 'gpu.powerPhoto', title: '蓝宝石 PULSE RX 9060 XT OC · 顶部供电座', url: sapphireUrl, accessed: '2026-12-02' },
+  { id: 'gpu.powerPhoto', title: 'NikKTech PULSE RX 9060 XT OC 顶边实拍 · 8 针座与背板缺口',
+    url: 'https://www.nikktech.com/main/images/pics/reviews/sapphire/pulse_rx_9060_xt_16gb/sapphire_pulse_radeon_rx_9060_xt_16gb_review_11.jpg', accessed: '2026-12-03' },
   { id: 'gpu.ioPhoto', title: '蓝宝石 PULSE RX 9060 XT OC · 输出接口与挡板', url: sapphireUrl, accessed: '2026-12-02' },
 ]
 const rm1000Sources: SourceDef[] = [
@@ -46,7 +47,7 @@ function withPulse(content: Content): Content {
     cableHead: { part: 'hdmiPlug', target: second }, set: { ...primary.set, [selected]: true } })
   // The taller shroud needs 5 mm more straight run before the PCIe lead bends.
   const slots = content.slots.map((slot): SlotDef => slot.id === 'gpu.pcie8'
-    ? { ...slot, cableApproach: [0, .035, .035] } : slot)
+    ? { ...slot, cableApproach: [0, .035, -.035] } : slot)
   slots.push({ ...port, id: second, invariantWhen: 'always',
     invariant: { any: [{ flag: selected, is: false }, { flag: 'display.gpu', is: true }] },
     invariantReason: '第二个 HDMI 口属于显卡输出。' })
@@ -64,7 +65,7 @@ function withPulse(content: Content): Content {
     }),
     steps: content.steps.map(step => {
       if (step.id === 's.pciScrews') return { ...step, body: coverScrewInstructions(gpu.coolerSlots) }
-      if (step.id === 's.pcieGpu') return { ...step, body: '握住原配 PCIe 6+2 插头，让两半端面并齐。对准卡顶 8 针座的键位与卡扣，整头压入并检查扣合。' }
+      if (step.id === 's.pcieGpu') return { ...step, body: '握住原配 PCIe 6+2 插头，让两半端面并齐。让弹扣朝背板缺口，对准卡顶 8 针座的键位，整头压入并检查扣合。' }
       if (step.id === 's.hdmi') return { ...step, body: '显卡挡板有两个 HDMI 输出和一个 DisplayPort。将显示器的 HDMI 线接入任一 HDMI 口，并选对显示器输入源。' }
       return step
     }),
@@ -100,12 +101,14 @@ export function buildContent(selection: BuildSelection): Content {
   if (selection.psu === 'rm1000x') content = withRm1000(content)
   if (selection.gpu === 'pulse9060xt' || selection.gpu === 'pulse9070xt') content = withPulse(content)
   const chosen = selectedParts(selection)
-  if (chosen.platform === 'z790') content = withIntelPlatform(content)
+  if (chosen.platform === 'z790') content = z790GpuInstructions(withIntelPlatform(content))
   content = withCooling(content, chosen.platform, chosen.chassis, chosen.cooler)
   if (chosen.chassis === 'northxl' || content.parts.some(part => part.id === 'aioBench')) content = withBoardWorkingRoom(content, chosen.chassis === 'northxl')
   if (selection.gpu === 'pulse9070xt') content = withPulse9070XT(content)
   if (selection.gpu === 'rtx5070fe') content = withRTX5070(content)
   if (selection.gpu === 'rtx5090fe') content = withRTX5090(content)
   content = withNorthFanRouting(content)
-  return withProcessorMemory(withStorage(content, chosen.storage), chosen)
+  content = withStorage(content, chosen.storage)
+  if (chosen.chassis === 'northxl') content = withXLHubService(content)
+  return withProcessorMemory(content, chosen)
 }

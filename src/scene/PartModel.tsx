@@ -19,7 +19,7 @@ import { bindPose } from './pose-node'
 import { useGestures } from './gesture-context'
 import { GestureArrow } from './GestureGuide'
 import { modelUrl } from './model-url'
-import { activeRoute, outletReach, registerCableSurface, type CableGuide } from './cable.ts'
+import { activeDepartureMm, activeRoute, outletReach, registerCableSurface, type CableGuide } from './cable.ts'
 import { HangingPlug, PlugCable } from './Cable.tsx'
 import { AirflowArrow } from './AirflowArrow'
 import { ModelPostEffects } from './PostEffects'
@@ -142,6 +142,7 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
       return next
     })
   }, [model, part.id, part.kind, part.fixed, setRoutes])
+  const departureMm = activeDepartureMm(part.tether, build)
   const via = activeRoute(part.tether, build, routes)
   const outlet = props.outlets.get(part.id)
   const plugEnd = model.nodes.get('CABLE_plug.out') ?? model.root
@@ -362,7 +363,7 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
     }
     const pickup = model.root.parent!
     const cable = outlet && part.tether && {
-      outlet, via, anchor: via.at(-1) ?? outlet, freeLengthM: outletReach(outlet, via, part.tether.lengthMm / 1000, (part.tether.departureMm ?? 0) / 1000),
+      outlet, via, anchor: via.at(-1) ?? outlet, freeLengthM: outletReach(outlet, via, part.tether.lengthMm / 1000, departureMm / 1000),
       guide, pickup, endOffset: pickup.worldToLocal(plugEnd.getWorldPosition(new Vector3())),
     }
     const offset = (part.anchored || part.bodyGrip) ? model.root.worldToLocal(event.point.clone()) : undefined
@@ -404,7 +405,7 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
       </primitive>
       {hasPostEffects && <ModelPostEffects nodes={model.nodes} part={part.id} />}
       {outlet && part.tether && !pickedUp &&
-        <PlugCable from={outlet} to={plugEnd} lengthMm={part.tether.lengthMm} diameterMm={part.tether.diameterMm} departureMm={part.tether.departureMm} terminalMm={part.tether.terminalMm} guide={guide} via={via} />}
+        <PlugCable from={outlet} to={plugEnd} lengthMm={part.tether.lengthMm} diameterMm={part.tether.diameterMm} departureMm={departureMm} terminalMm={part.tether.terminalMm} guide={guide} via={via} />}
       {(part.fixed || build.placements[part.id]) && content.parts.map(plug => {
         if (plug.tether?.host !== part.id) return null
         const source = model.nodes.get(plug.tether.node)
@@ -428,7 +429,7 @@ function LoadedPart({ part, guide, scene, ...props }: ModelProps & { scene: Grou
     </>
   )
   if (!outlet || !part.tether || modelPlacement(content, build, part.id)) return contents
-  return <HangingPlug outlet={outlet} tether={part.tether} rotation={build.placements[part.tether.host]?.rotation ?? 0} via={via}>
+  return <HangingPlug departureMm={departureMm} outlet={outlet} tether={part.tether} rotation={build.placements[part.tether.host]?.rotation ?? 0} via={via}>
     {contents}
   </HangingPlug>
 }

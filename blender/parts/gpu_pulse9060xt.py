@@ -148,5 +148,5 @@ rear_bracket(card, seat, keep, steel, fin, black, pcb, [('hdmi', 22), ('hdmi2', 
 backplate()
 heatsink()
 shroud()
-auxiliary_power(card, seat, steel, black, power_x, -6, 110.5)
+auxiliary_power(card, seat, steel, black, power_x, -6, 110.5, backplate_latch=True)
 export_card(out, preview, seat, keep, 91, high-2.7, 1.35, -front+1.95)

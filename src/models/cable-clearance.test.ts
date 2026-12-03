@@ -6,7 +6,7 @@ import { defaultSelection, type BuildSelection } from '../content/catalog'
 import { doAction, put } from '../content/am5/cooler'
 import { completeState, demoState } from '../engine/presets'
 import type { Action, Rotation } from '../engine/types'
-import { activeRoute, CASE_TRAY_Y_M, freeLength, outletReach, plugCableSpec, routedCurves } from '../scene/cable'
+import { activeDepartureMm, activeRoute, CASE_TRAY_Y_M, freeLength, outletReach, plugCableSpec, routedCurves } from '../scene/cable'
 import { dragPosition } from '../scene/drag'
 import { firstContact, hangCableEnd, loadBuild } from './build-fixture'
 
@@ -31,7 +31,7 @@ async function cableFixture(partId: string, { socket = 1, rotation = 0, hanging 
   const routes = new Map(tether.route!.map(p => [p.part + ':' + p.node, node(p.part, p.node)]))
   const via = activeRoute(tether, state, routes)
   const points = [outlet, ...via, end].map(p => frame.worldToLocal(p.getWorldPosition(new Vector3())).toArray())
-  const departure = new Vector3(0, (tether.departureMm ?? 0) / 1000, 0)
+  const departure = new Vector3(0, activeDepartureMm(tether, state) / 1000, 0)
     .applyQuaternion(outlet.getWorldQuaternion(new Quaternion())).applyQuaternion(frame.getWorldQuaternion(new Quaternion()).invert()).toArray()
   const terminal = new Vector3(0, (tether.terminalMm ?? 0) / 1000, 0)
     .applyQuaternion(end.getWorldQuaternion(new Quaternion())).applyQuaternion(frame.getWorldQuaternion(new Quaternion()).invert()).toArray()

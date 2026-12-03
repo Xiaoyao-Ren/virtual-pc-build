@@ -223,3 +223,64 @@ it.each(frontLeads)(
   },
   30000,
 )
+
+it.each(['gpu_pulse9060xt', 'gpu_pulse9070xt'])('GC01/02 aligns the latch with the backplate cutout on %s', async model => {
+  const [card, plug] = await Promise.all([model, 'pcie_gpu_6p2'].map(loadModel))
+  for (const id of model.includes('9070') ? ['gpu.pcie8', 'gpu.pcie8b'] : ['gpu.pcie8']) {
+    const socket = card.node('SLOT_' + id)
+    const catchSide = new Vector3(0, 0, 1).transformDirection(socket.matrixWorld)
+    expect(catchSide.z).toBeCloseTo(-1, 5)
+    let reversedCollisions = 0
+    const inward = new Vector3(0, -1, 0).transformDirection(socket.matrixWorld)
+    for (let col = 0; col < 4; col++) for (let row = 0; row < 2; row++) {
+      const x = (col - 1.5) * .0042 + .00148, z = -((row - .5) * .0042 + .00148)
+      const start = socket.localToWorld(new Vector3(x, .010, z))
+      const socketWall = new Raycaster(start, inward, 0, .0015).intersectObject(card.scene, true).length > 0
+      const nose = (sign: number) => new Raycaster(new Vector3(sign*x, -.001, sign*z), new Vector3(0, 1, 0),
+        0, .0015).intersectObject(plug.scene, true).length > 0
+      expect(nose(1)).toBe(row === 0 ? col >= 2 : col === 0)
+      expect(socketWall).toBe(!nose(1))
+      if (socketWall && nose(-1)) reversedCollisions++
+    }
+    expect(reversedCollisions).toBeGreaterThan(0)
+    const origin = socket.localToWorld(new Vector3(0, .006, .008))
+    expect(new Raycaster(origin, catchSide.negate(), 0, .0026).intersectObject(card.scene)[0]).toBeDefined()
+  }
+  if (model.includes('9070')) {
+    expect(axes(card.node('SLOT_gpu.hdmi')).y).toBeCloseTo(.020, 5)
+    expect(axes(card.node('SLOT_gpu.hdmi2')).y).toBeCloseTo(.043, 5)
+  }
+})
+
+it.each(['pcie5_native_gpu', 'pcie5_native_psu'])('GC04/30 gives %s both sense contacts and a 30 mm straight exit', async model => {
+  const data = await loadModel(model)
+  const isGpu = model.endsWith('gpu')
+  const name = isGpu ? 'pcieGpu' : 'pciePsu'
+  const housing = data.node('HANDLE_' + name + '.body')
+  const far = axes(data.node(isGpu ? 'CABLE_plug.out' : 'CABLE_pciePsu.out')).y
+  const terminal = isGpu ? buildContent({gpu:'rtx5070fe', psu:'rm850x'}).parts.find(p => p.id === name)!.tether!.terminalMm! : 0
+  expect((far - .012) * 1000 + terminal).toBeGreaterThanOrEqual(29.99)
+  for (const x of [-.003, -.001, .001, .003]) {
+    const hit = new Raycaster(new Vector3(x + .00027, -.007, .00365), new Vector3(0,1,0), 0, .004)
+      .intersectObject(housing, true)[0]
+    expect(!!hit).toBe(x < 0)
+  }
+})
+
+it('GC03 counts seven blades on each 5070 fan and isolates bracket exhaust from the tail window', async () => {
+  const card = await loadModel('gpu_rtx5070_fe')
+  for (const n of [1, 2]) {
+    const rotor = card.node('PIVOT_gpu.fan' + n + '.rotor')
+    const normal = new Vector3(0, -1, 0).transformDirection(rotor.matrixWorld)
+    const hits = Array.from({ length: 360 }, (_, d) => {
+      const a = d * Math.PI / 180
+      const start = rotor.localToWorld(new Vector3(.029 * Math.cos(a), .008, .029 * Math.sin(a)))
+      return new Raycaster(start, normal, 0, .016).intersectObject(rotor, true).length > 0
+    })
+    expect(hits.filter((hit, i) => hit && !hits[(i + 359) % 360])).toHaveLength(7)
+    // Probe only the backplate skin, clear of the outer frame and both motors.
+    const back = new Vector3(0, 1, 0).transformDirection(rotor.matrixWorld)
+    const start = rotor.localToWorld(new Vector3(.012, -.039, .010))
+    expect(new Raycaster(start, back, 0, .0063).intersectObject(card.scene, true).length > 0).toBe(n === 1)
+  }
+})

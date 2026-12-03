@@ -74,18 +74,21 @@ def rear_bracket(card, seat, keep, steel, fin, black, pcb, outputs, vents, slots
         keep.update((tongue, ear))
 
 
-def auxiliary_power(card, seat, steel, black, x, y, lip, slot='gpu.pcie8'):
-    holes = [keyed_profile(x+(col-1.5)*4.2, y+(row-.5)*4.2, 3.5,
-                           pcie_square(col, row))
+def auxiliary_power(card, seat, steel, black, x, y, lip, slot='gpu.pcie8', backplate_latch=False):
+    angle = 180 if backplate_latch else 0
+    origin = (x-seat_x, y, lip-8.95)
+    if backplate_latch:
+        card = empty('8-pin housing datum', (x, y, lip), (0, 0, angle), card)
+        x, y, lip = 0, 0, 0
+    holes = [keyed_profile(x+(col-1.5)*4.2, y+(row-.5)*4.2, 3.5, pcie_square(col, row))
              for row in range(2) for col in range(4)]
     box('Receptacle floor', (18, 9.6, 1), (x, y, lip-9.5), mat=black, parent=card)
     slab('PCIe 8 pin receptacle', rounded(rect(x, y, 18, 9.6), .1), lip-9, 9, black, card, holes=holes)
     for col in range(4):
         for row in range(2):
-            box('Power terminal', (.9, .9, 5), (x+(col-1.5)*4.2, y+(row-.5)*4.2, lip-6),
-                mat=steel, parent=card)
+            box('Power terminal', (.9, .9, 5), (x+(col-1.5)*4.2, y+(row-.5)*4.2, lip-6), mat=steel, parent=card)
     box('Plug catch', (6.2, 1.3, 1.5), (x, y-5.25, lip-3), .2, black, card)
-    empty('SLOT_'+slot, (x-seat_x, y, lip-8.95), parent=seat)
+    empty('SLOT_'+slot, origin, (0, 0, angle), seat)
 
 
 def export_card(out, preview, seat, keep, center_x, height, back, front):

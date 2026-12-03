@@ -1,28 +1,33 @@
-"""Drive envelopes in mm. Seagate 100807728 §2.3 and 100817550 §2.4, Samsung 870 EVO data sheet.
+"""Drive envelopes in mm. Seagate 100807728 Rev.H §2.4, §3.4 figs 6–7, §6.2 table 12;
+100817550 Rev.N §2.5, §3.4 fig 2 and DS1900 (ST2000DM008 column); Samsung 870 EVO data sheet.
 North carrier folds, labels and fastener outlines are estimated from Fractal's exploded views.
 Local XY is the drive footprint, +Z the cover side, +Y the connector end.
 """
 
 from math import pi, cos, sin
 from common import box, cylinder, empty, export_glb, material, parse_args, render_preview, reset_scene
+from eps_connector import peripheral_profile
 from profiles import rect, rounded, slab, circle, label
 
 DRIVES = {'870': (69.85, 100.0, 6.8), 'lm048': (69.85, 100.35, 7.0), 'dm008': (101.6, 146.99, 20.17)}
 # 2.5 inch base threads: 61.72 mm span, 76.60 mm pitch, 14.00 mm from connector end.
 BOTTOM = [(x, y) for x in (-30.86, 30.86) for y in (36.0, -40.6)]
 # 3.5 inch side holes: 101.60 mm separation, 6.35 mm above the base.
-SIDE = [(s, y) for s in (-1, 1) for y in (45.0, -56.6)]
+SIDE_Y = [DRIVES['dm008'][1] / 2 - d for d in (28.50, 70.11, 130.10)]
+SIDE = [(s, y) for s in (-1, 1) for y in (SIDE_Y[0], SIDE_Y[-1])]
+DRIVE_LIFT = 0.45
+PAD_Z = DRIVE_LIFT + 6.35
 
 
-def screw(obj, name, p, rot, radius, length, steel, thumb=False):
+def screw(obj, name, p, rot, radius, length, steel, thumb=False, shoulder=0):
     axis = empty('Fastener datum ' + name, p, rot, obj)
     pivot = empty('PIVOT_' + name, parent=axis)
     rim = [
         (
-            radius * (1 if not thumb or i % 2 else 0.91) * cos(pi * i / 20),
-            radius * (1 if not thumb or i % 2 else 0.91) * sin(pi * i / 20),
+            radius * (1 if not thumb or i % 2 else 0.91) * cos(pi * i / 16),
+            radius * (1 if not thumb or i % 2 else 0.91) * sin(pi * i / 16),
         )
-        for i in range(40)
+        for i in range(32)
     ]
     a, b = radius * 0.60, radius * 0.15
     cross = [
@@ -42,9 +47,11 @@ def screw(obj, name, p, rot, radius, length, steel, thumb=False):
     h = 3.8 if thumb else 1.6
     handle = slab('HANDLE_' + name, rim, 0, h, steel, pivot, holes=[cross])
     cylinder('Driver recess', a + 0.1, 0.5, (0, 0, 0.25), mat=steel, parent=handle, sides=12)
-    cylinder(
-        'Shank', 1.45 if not thumb else 1.7, length, (0, 0, -length / 2), mat=steel, parent=handle, sides=12
-    )
+    if shoulder:
+        cylinder('Isolation shoulder', 2.08, shoulder, (0, 0, -shoulder / 2), mat=steel, parent=handle, sides=18)
+    shaft = length - shoulder
+    cylinder('6-32 thread' if shoulder else 'Shank', 1.74 if thumb or shoulder else 1.45, shaft,
+             (0, 0, -shoulder - shaft / 2), mat=steel, parent=handle, sides=16)
     return pivot
 
 
@@ -53,18 +60,18 @@ def legend(text, pos, size, ink, root):
     label(text + ' legend', text, size, pos, ink, root)
 
 
+def sata_key(pins, clearance=0):
+    # Data's return is on +X; power's faces it on -X. The plug aperture
+    # expands on every side of the male L, including its inside corner.
+    half = (5.4 if pins == 7 else 10.8) - .18
+    c = clearance
+    contour = [(-half-c, -1.45-c), (half+c, -1.45-c), (half+c, 1.46+c),
+               (half-1.14-c, 1.46+c), (half-1.14-c, -.34+c), (-half-c, -.34+c)]
+    return contour if pins == 7 else [(-x, y) for x, y in reversed(contour)]
+
+
 def contact_wafer(face, pins, dark, gold, rear=-2.4):
-    # The cable's female cutout accepts one thin L-keyed blade. The 15-power
-    # and 7-data plugs share the 1.27 mm contact pitch, but different widths.
-    half = (5.4 if pins == 7 else 10.8) - 0.18
-    nose = [
-        (-half, -1.45),
-        (half, -1.45),
-        (half, 1.46),
-        (half - 1.14, 1.46),
-        (half - 1.14, -0.34),
-        (-half, -0.34),
-    ]
+    nose = sata_key(pins)
     slab('L keyed wafer', nose, rear, -0.30 - rear, dark, face)
     for k in range(pins):
         box(
@@ -76,7 +83,7 @@ def contact_wafer(face, pins, dark, gold, rear=-2.4):
 
 
 def board_port(root, number, position, side, dark, gold, silk):
-    face = empty('SLOT_mb.sata' + str(number), position, (90, 0, 90) if side else (0, 0, 0), root)
+    face = empty('SLOT_mb.sata' + str(number), position, (90, 0, 90) if side else (0, 0, 180), root)
     # Shell mouth and male contact blade face the motherboard edge or rise from
     # the PCB. The removable data plug shroud enters the cavity by 2.45 mm.
     slab(
@@ -117,9 +124,18 @@ def disk(kind, root, dark, ink, steel, alloy, gold):
     hdd = kind != '870'
     # A cut back at the plug mouths leaves the connector contacts exposed.
     outline = rounded(rect(0, -2.7, w, l - 5.4), 1.3)
-    grip = slab('HANDLE_drive.body', outline, 0, h - 1, dark, root, 0.45)
+    if kind == 'dm008':
+        # The two side castings end against a solid core behind each blind bore.
+        wall = 4.2
+        grip = slab('HANDLE_drive.body', rect(0, -2.7, w-2*wall, l-5.4), 0, h-1, dark, root)
+        for side in (-1, 1):
+            face = empty('Drive side casting', (side*w/2, 0, 0), (0, 90*side, 0), grip)
+            slab('Tapped casting', rounded(rect(-side*(h-1)/2, -2.7, h-1, l-5.4), .6),
+                 -wall, wall, dark, face, holes=[circle(-side*6.35, y, 1.88, 18) for y in SIDE_Y])
+    else:
+        grip = slab('HANDLE_drive.body', outline, 0, h - 1, dark, root, 0.45)
     for x in (-w / 2 + 2.9, w / 2 - 2.9):
-        box('Side casting', (5.8, 5.8, h - 1), (x, l / 2 - 2.9, (h - 1) / 2), 0.38, dark, grip)
+        box('Side casting', (5.8, 5.8, h - 1), (x, l / 2 - 2.9, (h - 1) / 2), 0 if kind == 'dm008' else 0.38, dark, grip)
     if hdd:
         cover = rounded(rect(0, -2.8, w - 1.2, l - 6.8), 3)
         slab('Stamped steel cover', cover, h - 1, 0.95, steel, grip, 0.32)
@@ -141,8 +157,10 @@ def disk(kind, root, dark, ink, steel, alloy, gold):
         legend('SAMSUNG', (-17, 4, h + 0.03), 5.2, ink, grip)
         legend('Solid State Drive', (-15, -5, h + 0.03), 2.9, alloy, grip)
         box('EVO colour mark', (10, 1.25, 0.10), (0, -16, h + 0.035), mat=alloy, parent=grip)
-    receiver(root, (-w / 2 + 14, l / 2, 3.0), 7, dark, gold)
-    receiver(root, (-w / 2 + 35.2, l / 2, 3.0), 15, dark, gold)
+    # Datum B is left of the drive centre when facing the connector (+Y).
+    datum = 20.68 if kind == 'dm008' else 4.80
+    receiver(root, (datum - 13.30, l / 2, 3.0), 7, dark, gold)
+    receiver(root, (datum + 7.90, l / 2, 3.0), 15, dark, gold)
     if kind != 'dm008':
         for x, y in BOTTOM:
             cylinder('M3 base thread', 1.25, 0.3, (x, y, 0.05), mat=alloy, parent=grip, sides=14)
@@ -158,7 +176,10 @@ def tray(large, root, dark, alloy, rubber):
         )
         for sign in (-1, 1):
             face = empty('Folded flange ' + str(sign), (sign * 53, 0, 0), (0, 90 * sign, 0), body)
-            holes = [circle(-sign * 6.35, y, 4.4) for s, y in SIDE if s == sign]
+            holes = []
+            for y in (SIDE_Y[0], SIDE_Y[-1]):
+                holes.extend([circle(-sign * PAD_Z, y, 4.35), circle(-sign * PAD_Z, y+9, 6.35),
+                              rect(-sign * PAD_Z, y+4.5, 8.5, 9)])
             slab(
                 'Carrier steel flange',
                 rounded(rect(-sign * 8.5, 0, 17, 148), 2),
@@ -169,11 +190,18 @@ def tray(large, root, dark, alloy, rubber):
                 holes=holes,
             )
         for k, (s, y) in enumerate(SIDE, 1):
-            empty('SLOT_carrier.pad' + str(k), (s * 53, y, 6.35), (0, s * 90, 0), body)
-            screw(body, 'carrier.fix' + str(k), (s * 54.5, y, 6.35), (0, s * 90, 0), 3.6, 3.3, alloy)
-        drivepos = (0, 0, 0.45)
+            empty('SLOT_carrier.pad' + str(k), (s * 53, y, PAD_Z), (0, s * 90, 0), body)
+            screw(body, 'carrier.fix' + str(k), (s * 54.5, y, PAD_Z), (0, s * 90, 0),
+                  4.0, 6.3, alloy, shoulder=3.55)
+        drivepos = (0, 0, DRIVE_LIFT)
         box('HANDLE_carrier.pull', (21, 3, 7), (28, 76, 5), 0.6, dark, body)
-        lock = (44, 77, 5.0)
+        # A-bay datum sits 6 mm above the outer floor. The inner face is 1.2 mm higher.
+        floor = -4.8
+        box('Lock ear return', (17, 1, -floor), (44, 74, floor/2), mat=dark, parent=body)
+        for x in (-38, 38):
+            box('Floor hook return', (9, 1, -floor), (x, -73, floor/2), mat=dark, parent=body)
+            box('Floor locating foot', (9, 6, 1), (x, -75.5, floor+.5), mat=dark, parent=body)
+        lock = (44, 81, floor + 1)
     else:
         # Dedicated two-drive plate, populated at the first position.
         xoff = -36
@@ -186,13 +214,16 @@ def tray(large, root, dark, alloy, rubber):
             screw(body, 'carrier.fix' + str(k), (x + xoff, y, -1), (180, 0, 0), 2.9, 2.7, alloy)
         drivepos = (xoff, 0, 0.12)
         box('HANDLE_carrier.flip', (6.0, 19, 9.0), (72.9, 27, 3.5), 0.55, dark, body)
-        box('HANDLE_carrier.pull', (6.0, 18, 7.0), (-75.2, -21, 2.9), 0.45, dark, body)
-        lock = (-80, 0, -1)
-    if large:
-        box('Carrier lock ear', (16, 1.0, 10), (lock[0], lock[1] - 0.8, lock[2]), mat=dark, parent=body)
-    else:
-        box('Carrier lock ear', (17, 14, 1.0), (lock[0], lock[1], lock[2] + 0.5), mat=dark, parent=body)
-    screw(body, 'carrier.lock', lock, (180, 0, 0) if not large else (-90, 0, 0), 4.1, 3.3, alloy, True)
+        box('HANDLE_carrier.pull', (6.0, 18, 7.0), (75.2, -21, 2.9), 0.45, dark, body)
+        # This plate is rotated 180 degrees in both chassis: +X is the rear screw side.
+        for y in (-32, 32):
+            box('Locating tongue', (8, 9, 1), (-77, y, -1.5), mat=dark, parent=body)
+            box('Hooked tip', (1, 9, 3), (-80.5, y, -2.5), mat=dark, parent=body)
+        lock = (80, 0, -1)
+    footprint = rect(lock[0], lock[1] - (2 if large else 0), 17, 18 if large else 14)
+    slab('Carrier lock ear', rounded(footprint, 1.5), floor if large else -1, 1, dark, body,
+         holes=[circle(lock[0], lock[1], 1.95, 16)])
+    screw(body, 'carrier.lock', lock, (0, 0, 0) if large else (180, 0, 0), 4.1, 3.3, alloy, True)
     empty('SLOT_carrier.drive', drivepos, parent=body)
 
 
@@ -210,14 +241,22 @@ def plug(kind, root, dark, alloy):
         root,
         0.35,
     )
-    holes = []
     if ispsu:
-        holes = [rect((col - 1) * 4.2, (row - 0.5) * 4.2, 2.7, 2.65) for col in range(3) for row in range(2)]
-        box('Peripheral latch', (4.4, 1.6, 8), (0, -h / 2 - 1.2, 5), 0.25, dark, handle)
+        # Six independent noses enter the six RMx cells. Axial shoulder at z=0.
+        for col in range(3):
+            for row in range(2):
+                x, y = (col-1)*4.2, (row-.5)*4.2
+                slab('Peripheral nose', peripheral_profile(x, y, 2.74, col, row), -7.5, 7.5,
+                     dark, handle, holes=[rect(x, y, 1.57, 1.57)])
+                if (col, row) != (1, 1):
+                    slab('Peripheral crimp', rect(x, y, 1.51, 1.51), -7.15, 6.9, alloy, handle,
+                         holes=[rect(x, y, 1.02, 1.02)])
+        box('Peripheral latch', (4.2, .8, 12), (0, -6.35, 1.2), 0, dark, handle)
+        box('Peripheral latch bridge', (4.2, 1.8, 2), (0, -5.65, 6.5), 0, dark, handle)
+        box('Peripheral latch hook', (4.2, .7, .8), (0, -5.94, -4.8), 0, dark, handle)
     else:
-        a = w / 2 - 1.2
-        holes = [[(-a, -1.65), (a, -1.65), (a, 1.72), (a - 1.5, 1.72), (a - 1.5, -0.10), (-a, -0.10)]]
-    slab('Mating shell', rounded(rect(0, 0, w, h), 0.46), -2.45, 2.45, dark, handle, holes=holes)
+        slab('Mating shell', rounded(rect(0, 0, w, h), .46), -2.45, 2.45, dark, handle,
+             holes=[sata_key(15 if power else 7, .24)])
     if kind == 'data':
         box('Spring latch', (6.5, 0.55, 8), (0, h / 2 + 0.48, 4.5), 0.18, alloy, handle)
     empty('CABLE_plug.out', (0, 0, 14 if ispsu else 10.8), parent=root)
@@ -240,9 +279,9 @@ def make(name):
     elif name in ('data', 'power', 'psu'):
         plug(name, root, dark, alloy)
     elif name == 'grommet':
-        for z, r, t in [(-0.95, 6.2, 0.85), (-0.1, 4.15, 1.2), (1.1, 6.2, 0.9)]:
+        for z, r, t in [(-1.5, 6.2, .93), (-.57, 4.12, 1.14), (.57, 6.2, .93)]:
             slab(
-                'Rubber isolation ring', circle(0, 0, r, 20), z, t, rubber, root, holes=[circle(0, 0, 2.0, 16)]
+                'Rubber isolation ring', circle(0, 0, r, 20), z, t, rubber, root, holes=[circle(0, 0, 2.16, 16)]
             )
     elif name.startswith('panel'):
         import north_xl_dimensions as xl
@@ -259,6 +298,9 @@ def make(name):
             color,
             root,
         )
+        for x in (-d.BODY_DEPTH*.32, 0, d.BODY_DEPTH*.32):
+            box('Lower locating hem', (32, 1, 5), (x, -d.BODY_HEIGHT/2+1.7, 2.8), 0, color, grip)
+            box('Lower locating tongue', (24, 3.8, 1), (x, -d.BODY_HEIGHT/2+.45, 4.8), 0, color, grip)
         for k, y in enumerate((d.BODY_HEIGHT / 2 - 28, -d.BODY_HEIGHT / 2 + 28), 1):
             box('Captive tab', (1.1, 17, 9), (-d.BODY_DEPTH / 2 + 0.55, y, 4.5), mat=color, parent=grip)
             screw(root, 'steel.thumb' + str(k), (-d.BODY_DEPTH / 2, y, 6), (0, -90, 0), 4.0, 4, alloy, True)

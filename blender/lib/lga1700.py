@@ -5,9 +5,9 @@ Small fitted features and the Z stack are visual estimates. Positive Y points to
 from profiles import rounded
 
 WIDTH, LENGTH, IHS_TOP = 37.5, 45.0, 4.25
-# Opposing pairs of edge keys on the two short sides. Locations are deliberately
-# asymmetric front to back so an incorrectly rotated package cannot mate.
-KEYS = [(-10.9, LENGTH / 2), (11.6, LENGTH / 2), (-12.9, -LENGTH / 2), (8.4, -LENGTH / 2)]
+# Intel 740518 fig. 2-1, top view with pin one at lower left. The two
+# columns are offset to the right; their centres are drawing estimates.
+KEYS = [(x, y) for y in (LENGTH / 2, -LENGTH / 2) for x in (-6.0, 11.0)]
 
 
 def package_outline():

@@ -113,6 +113,7 @@ export function validateContent(c: Content): string[] {
     else tetherHosts.set(id, tether.host)
     if (c.parts.find(part => part.id === tether.host)?.tether) issues.push(`${id}.tether.host 不能是拴着的零件：${tether.host}`)
     for (const slot of Object.keys(tether.approaches ?? {})) ref(id, 'tether.approaches', slot, slots)
+    if (tether.departureOverride) condition(id + '.tether.departureOverride.when', tether.departureOverride.when)
     for (const point of tether.route ?? []) {
       ref(id, 'tether.route.part', point.part, parts)
       if (!point.node.startsWith('ROUTE_')) issues.push(`${id}.tether.route.node 必须以 ROUTE_ 开头：${point.node}`)

@@ -76,3 +76,17 @@ it.each([
   expect(removal.body).toContain('两片挡片')
   expect(removal.variantNote).toContain('建议')
 })
+
+it.each(['pulse9060xt', 'pulse9070xt', 'rtx5070fe', 'rtx5090fe'] as const)(
+  'GC10/11 uses the Z790 silkscreen and Q-Release for installation and blocked removal of %s', gpu => {
+    const content = buildContent({ platform: 'z790', psu: 'rm1000x', gpu })
+    expect(JSON.stringify(content.steps)).not.toContain('PCIEX16_1')
+    expect(content.steps.find(s => s.id === 's.pciScrews')!.body).toContain('PCIEX16(G5)')
+    const loose = stateForStep(content, gpu === 'pulse9070xt' ? 's.gpuSupport' : 's.gpuScrews')
+    expect(applyAction(content, loose, doAction('gpu.lift'))).toMatchObject({
+      ok: false, reason: expect.stringContaining('Q-Release'),
+    })
+    expect(content.gestures.filter(g => g.id.startsWith('gpu.lift.blocked') && evalCond(g.when, loose))
+      .every(g => g.wrongHint.includes('Q-Release'))).toBe(true)
+  },
+)

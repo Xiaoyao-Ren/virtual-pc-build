@@ -6,7 +6,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
-from am5_dimensions import CPU_KEY_X, DIMM_KEY_X, DIMM_WIDTH, PWM_TONGUE_X
+from am5_dimensions import CPU_KEY_X, DIMM_FINGER_X, DIMM_KEY_X, DIMM_WIDTH, PWM_TONGUE_X
 from am5_package import heat_spreader, package_substrate
 import case_dimensions as case
 from front_panel import add_headers
@@ -107,12 +107,17 @@ def bent_rod(points, radius, parent):
     bpy.ops.object.convert(target='MESH')
 
 
-def board_blank(cpu_x=128, cpu_row=91, hole_x=HOLE_X, hole_y=HOLE_Y):
+def board_blank(cpu_x=128, cpu_row=91, hole_x=HOLE_X, hole_y=HOLE_Y, alternate_pitch=None):
     drills = [at(x, row)[:2] for x, row in case.BOARD_DRILLS.values()]
+    cooler_holes = [circle(*at(cpu_x+x, cpu_row+y)[:2], 2.15)
+                    for x in (-hole_x, hole_x) for y in (-hole_y, hole_y)]
+    if alternate_pitch is not None:
+        half = alternate_pitch / 2
+        cooler_holes.extend(circle(*at(cpu_x+x, cpu_row+y)[:2], 2.15)
+                            for x in (-half, half) for y in (-half, half))
     empty('SLOT_mb.screws', parent=root)
     slab('ATX PCB', rounded(rect(0, 0, case.BOARD_W, case.BOARD_H), 2.5), 0, case.PCB_THICK, pcb, root, 0.13,
-         holes=[circle(x, y, 2.05) for x, y in drills] +
-               [circle(*at(cpu_x+x, cpu_row+y)[:2], 2.15) for x in (-hole_x, hole_x) for y in (-hole_y, hole_y)])
+         holes=[circle(x, y, 2.05) for x, y in drills] + cooler_holes)
     pads, ticks = [], []
     for x, y in drills:
         pads.extend(ring(circle(x, y, 4.2), circle(x, y, 2.05)))
@@ -401,7 +406,7 @@ def dimm_slot(name, x, color, row=84):
         box('Socket wall', (1.98, length, 5.1), (side*1.89, 0, seat+2.55), 0.19, color, slot)
     box('Polarizing rib', (2.00, 1.14, 3.45), (0, DIMM_KEY_X, seat+1.725), 0.09, gray, slot)
     pads = [rect(side*0.79, y, 0.12, 0.43) for side in (-1, 1)
-            for i in range(144) for y in [-63.45+i*0.85 if i < 75 else 5.50+(i-75)*0.85]]
+            for y in DIMM_FINGER_X]
     flat('Channel contacts', pads, seat+0.03, gold, slot)
     # End profiles in Y/Z, extruded across the slot. The toe enters the PCB's lower side notch.
     end = DIMM_WIDTH/2+1.3
@@ -750,7 +755,7 @@ def storage():
         board_port(root, number, at(243.7, row, 5.45), True, black, gold, silk)
 
 
-def board_controllers(led_x=235.5, led_row=20):
+def board_controllers(led_layout=None):
     for x, row, size, turn in [(127, 208, 13.8, 0), (34, 218, 8.4, 45),
                               (67, 147, 6, 0), (152, 282, 7.6, 0), (31, 255, 7, 0)]:
         chip = island('Controller IC', x, row)
@@ -775,11 +780,16 @@ def board_controllers(led_x=235.5, led_row=20):
     # Untinted lenses at rest. Keep the four POST emission colours on their materials.
     lights = [('CPU', '#ff3024'), ('DRAM', '#ffc600'), ('VGA', '#ffffff'), ('BOOT', '#baff32')]
     for i, (name, color) in enumerate(lights):
-        u, v, _ = at(led_x, led_row+i*2.3)
+        if led_layout is None:
+            u, v, _ = at(235.5, 20+i*2.3)
+            lamp, legend, turn = (u+3.6, v, 1.95), (u-4.2, v-0.63, 1.72), 0
+        else:
+            x, row = led_layout[i]
+            lamp, legend, turn = at(x, row, 1.95), at(x+.5, row-1.1, 1.72), 90
         lens = material('Q-LED ' + name, (.22, .23, .20), roughness=.30)
         lens['litColor'] = color
-        box('LED_mb.qled.' + name, (1.9, 1.05, .6), (u+3.6, v, 1.95), mat=lens, parent=root)
-        label('LED legend', name, 1.63, (u-4.2, v-0.63, 1.72), silk, root)
+        box('LED_mb.qled.' + name, (1.9, 1.05, .6), lamp, mat=lens, parent=root)
+        label('LED legend', name, 1.63, legend, silk, root, (0, 0, turn))
 
 
 def lower_board():

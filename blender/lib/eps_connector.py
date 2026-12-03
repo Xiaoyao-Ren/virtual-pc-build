@@ -46,6 +46,13 @@ def keyed_profile(x, y, side, square):
     return [*outline[:2], (right, high-.8), (right-.8, high), (left+.8, high), (left, high-.8)]
 
 
+def peripheral_profile(x, y, size, col, row):
+    # RMx Type 4 socket seen from the cable side, latch down. The latch row
+    # has D/S/S and the opposite row S/D/D. Chamfer depths are estimates.
+    square = col > 0 if row == 0 else col == 0
+    return keyed_profile(x, y, size, square)
+
+
 def build_plug(root, handle_name, outlet_name, split=False, *, columns=4, branch_outlet=None, movable_two=None):
     """movable_two optionally supplies the PCIe two-pin grip name and its sliding pivot."""
     resin = material('Graphite connector nylon', (.040, .044, .050), .06, .40)

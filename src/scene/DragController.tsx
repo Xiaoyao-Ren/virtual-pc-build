@@ -11,7 +11,7 @@ import { modelPlacement } from '../engine/poses'
 import { isHdmiPort } from './bench-camera'
 import { AirflowArrow } from './AirflowArrow'
 import { instantiate } from './part-instance'
-import { activeRoute, type CableGuide } from './cable.ts'
+import { activeDepartureMm, activeRoute, type CableGuide } from './cable.ts'
 import { HangingPlug, PlugCable } from './Cable.tsx'
 import { evalCond } from '../engine/cond'
 import { bindPose } from './pose-node'
@@ -114,13 +114,13 @@ function LoadedGhost({ scene, part, outlet, hanging, carriedSourceRef, poses, gu
     <primitive object={root} dispose={null}>
       {part.id === 'rearFan' && <AirflowArrow />}
     </primitive>
-    {part.tether && outlet && <PlugCable from={outlet} via={via} to={nodes.get('CABLE_plug.out') ?? root} lengthMm={part.tether.lengthMm} diameterMm={part.tether.diameterMm} departureMm={part.tether.departureMm} terminalMm={part.tether.terminalMm} guide={guide} />}
+    {part.tether && outlet && <PlugCable from={outlet} via={via} to={nodes.get('CABLE_plug.out') ?? root} lengthMm={part.tether.lengthMm} diameterMm={part.tether.diameterMm} departureMm={activeDepartureMm(part.tether, build)} terminalMm={part.tether.terminalMm} guide={guide} />}
     {hanging?.map(plug => {
       const source = nodes.get(plug.tether!.node)
       const via = activeRoute(plug.tether, carried, routes)
       return source && <Fragment key={plug.id}>{createPortal(
-        <HangingPlug outlet={source} tether={plug.tether!} rotation={rotation} via={via}>
-          <Ghost part={plug} outlet={source} poses={poses} via={via} build={build} routes={routes} />
+        <HangingPlug departureMm={activeDepartureMm(plug.tether, carried)} outlet={source} tether={plug.tether!} rotation={rotation} via={via}>
+          <Ghost part={plug} outlet={source} poses={poses} via={via} build={carried} routes={routes} />
         </HangingPlug>, source)}</Fragment>
     })}
   </>

@@ -140,3 +140,26 @@ it.each(['am5', 'z790'] as const)(
     expect(repair.placements.pciePsu2).toBeDefined()
   },
 )
+
+it('GC07 checks the +2 shell at the occupied socket when the first lead goes into B', () => {
+  const c = buildContent({ platform: 'am5', gpu: 'pulse9070xt', psu: 'rm850x' })
+  const rule = c.mistakes.find(r => r.id === 'cables.pcie6Only')!
+  for (const lead of ['pcieGpu', 'pcieGpu2']) {
+    for (const [i, port] of ['gpu.pcie8', 'gpu.pcie8b'].entries()) {
+      const state = replay(c, stateForStep(c, 's.pcieGpu'), [put(lead, port)])
+      expect(evalCond(rule.when, state)).toBe(false)
+      state.flags[i ? 'pcie.secondTwoSeated' : 'pcie.twoSeated'] = false
+      expect(evalCond(rule.when, state)).toBe(true)
+    }
+  }
+})
+
+it.each(['am5','z790'] as const)('GC08/09 shows the two sockets and three cover positions throughout %s', platform => {
+  const c = buildContent({ platform, gpu: 'pulse9070xt', psu: 'rm850x' })
+  const allText = JSON.stringify(c)
+  expect(allText.includes('本卡需一个 PCIe 8 针')).toBe(false)
+  for (const note of ['拆下相邻两片挡片','先拆下对应的两片 PCI 挡片','先拧下显卡挡板的两颗螺丝'])
+    expect(allText.includes(note), note).toBe(false)
+  expect(c.steps.find(s => s.id === 's.pciCovers')!.sources).toContainEqual({ id: 'gpu.dimensions9070', note: '挡板占三个槽位' })
+  expect(c.mistakes.find(m => m.id === 'cables.pcie6Only')!.sources[0].note).toContain('两只 8 针座')
+})

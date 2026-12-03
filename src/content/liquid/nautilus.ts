@@ -29,6 +29,8 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     { id: intel ? 'z790.fans' : 'asus.fanHeaders' },
   ]
   const kitName = fanCount === 3 ? 'NAUTILUS 360 RS' : 'NAUTILUS 240 RS'
+  const sku = fanCount === 3 ? 'CW-9060089-WW' : 'CW-9060088-WW'
+  const identify = '先核对包装料号。本演练采用 ' + sku + '。CW-9061060-WW 请用该料号的单独手册。'
   const always = all()
   const rad = inSlot('aioRadiator', 'case.radiator')
   const pumpDesk = inSlot('cooler', 'case.pumpDesk'),
@@ -47,8 +49,16 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
   const parts: PartDef[] = [],
     slots: SlotDef[] = []
   const blocker = (when: Cond, reason: string): Blocker => ({ when, reason, sources: manual })
+  const lidRefs = [
+    {
+      id: isXL ? 'fractal.northXL' : 'fractal.north',
+      note: isXL ? 'North XL TG 手册第 26 页，拆顶盖图 1、2。' : 'North 手册第 22 页，拆顶盖图 1、2。',
+    },
+  ]
   const blockedByTop: Blocker = {
-    ...blocker(not(topOpen), '先抓住拉片取下顶盖。'),
+    when: not(topOpen),
+    reason: '先抓住机尾拉片向后滑，解开卡舌，再提起顶盖。',
+    sources: lidRefs,
     guideSteps: [{ when: not(topOpen), step: 's.aioTop' }],
   }
   const blockedByPump = blocker(towerSeated, '先拧松四角螺母，将冷头移回桌面支位。')
@@ -119,10 +129,11 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
         isXL ? 'North XL 可拆顶盖' : 'North 可拆顶盖',
         isXL ? 'case_north_xl_top' : 'case_north_top',
         'xlLid',
-        'HANDLE_top.tab',
+        'HANDLE_top.mesh',
         true,
       ),
-      bodyGrip: undefined,
+      bodyGrip: true,
+      gripPoints: { 'HANDLE_top.tab': [-0.006, 0, 0] },
     },
     {
       ...body(
@@ -136,7 +147,14 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
       bodyGrip: undefined,
     },
     {
-      ...body('cooler', kitName + ' 冷头', intel ? 'nautilus_360_pump' : 'nautilus_am5_pump', 'cooler', 'HANDLE_cooler.body', true),
+      ...body(
+        'cooler',
+        kitName + ' 冷头',
+        intel ? 'nautilus_360_pump' : 'nautilus_am5_pump',
+        'cooler',
+        'HANDLE_cooler.body',
+        true,
+      ),
       ...(!intel && { gripPoints: { 'HANDLE_aio.bracket': [-0.04, 0.009, 0] as Vec3 } }),
     },
     ...(intel
@@ -150,12 +168,61 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     ),
     lead('coolerFanPlug', '泵 PWM 线', 'cooler', 'CABLE_pump.out', ['fanPlug'], 300),
   )
+  const lidHome = inSlot('topPanel', 'case.top')
+  const slid = isSet('aio.topSlid')
+  flags['aio.topSlid'] = false
+  const lidShot = {
+    kind: 'detail' as const,
+    anchor: 'topPanel:HANDLE_top.tab',
+    offset: [0, 0, 0] as Vec3,
+    lens: { span: 0.18, distance: 0.35, polar: 1.08, azimuth: -2.44 },
+  }
+  const shifted = { pos: [-0.018, 0, 0] as Vec3 }
+  poses.push({
+    part: 'topPanel',
+    node: 'PIVOT_top.slide',
+    rules: [
+      { when: all(lidHome, slid), pose: shifted },
+      { when: always, pose: {} },
+    ],
+  })
+  for (const opening of [true, false]) {
+    const id = opening ? 'aio.slideTop' : 'aio.lockTop'
+    const label = opening ? '握住顶盖拉片，向机尾滑开卡舌' : '沿导轨向机头推至齐平'
+    const when = all(lidHome, opening ? not(slid) : slid)
+    actions.push({
+      id,
+      label,
+      host: 'topPanel',
+      handle: 'HANDLE_top.tab',
+      requires: when,
+      blockedReason: label,
+      set: { 'aio.topSlid': opening },
+      sources: xl,
+    })
+    gestures.push({
+      id,
+      action: id,
+      part: 'topPanel',
+      handle: 'HANDLE_top.tab',
+      when,
+      axis: [opening ? -1 : 1, 0, 0],
+      distance: 0.075,
+      label,
+      wrongHint: label,
+      live: [{ node: 'PIVOT_top.slide', from: opening ? {} : shifted, to: opening ? shifted : {} }],
+      sources: xl,
+    })
+  }
   slots.push(
     {
       id: 'case.top',
       host: 'case',
       kind: 'xlLid',
       dropZone: { parts: ['case'] },
+      removeRequires: slid,
+      removeBlockedReason: '先握住拉片向机尾滑，解开卡舌再提起。',
+      setOnPlace: { 'aio.topSlid': true },
       blockers: [blocker(all(towerSeated, not(rad)), '冷头已装入机箱，先将冷排从桌面移至机顶，避免顶盖压住软管。')],
       marker: footprint([0.42, 0.22]),
       sources: xl,
@@ -176,7 +243,7 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
       kind: 'motherboard',
       dropZone: 'desk',
       marker: footprint([0.244, 0.305]),
-      sources: manual,
+      sources: [{ ...manual[0], note: '本演练用板托露出背面。手册 Intel 步骤 1、2 示意板背托住 B、正面旋入 C。' }],
     },
     {
       id: 'mb.aioBackplate',
@@ -208,7 +275,17 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
       dropZone: { parts: ['case'] },
       marker: { center: [fanCount === 3 ? 0 : 0.06, 0, 0], size: [fanCount === 3 ? 0.396 : 0.276, 0.12] },
       blockers: [glassBlock, blockedByTop],
-      removeBlockers: [glassBlock, blockedByTop, held(short), ...fanLeads.map(unplugged)],
+      removeBlockers: [
+        glassBlock,
+        blockedByTop,
+        held(short),
+        ...fanLeads.map((id) =>
+          blocker(
+            { placed: id, in: ['mb.fan.CPU_OPT', 'mb.fan.CHA_FAN1'] },
+            '拔下跨到主板的排扇线。托稳冷头，排上两扇间的串接线可保留。',
+          ),
+        ),
+      ],
       sources: [...xl, ...manual],
     },
     {
@@ -226,7 +303,7 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
         any(rad, topOpen),
       ),
       blockedReason:
-        '先装入并锁好 CPU，安装水冷立柱，再让主板入箱。取下冷头运输盖。如冷排仍在桌面，先打开顶盖给软管留出通道。重新安装前清洁接触面并涂新膏。',
+        '先装入并锁好 CPU，安装水冷立柱，再让主板入箱。取下冷头运输盖。如冷排仍在桌面，先取下顶盖、打开玻璃侧板，托稳另一端。重新安装前清洁接触面并涂新膏。',
       blockers: [boardGlassBlock],
       removeBlockers: [boardGlassBlock, unplugged('coolerFanPlug'), held(nuts)],
       setOnVacate: { when: always, set: { 'aio.usedPaste': true } },
@@ -284,6 +361,63 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
       sources: manual,
     })
   }
+  if (isXL) {
+    const when = all(rad, topOpen, screwsAt(short, 0))
+    const label = '扶住侧梁，沿长孔前后试位，再回到螺丝对正处。'
+    actions.push({
+      id: 'rad.trial',
+      label,
+      host: 'aioRadiator',
+      handle: 'HANDLE_rad.rail',
+      requires: when,
+      blockedReason: '先打开顶盖，松开全部短螺丝，再扶住冷排试位。',
+      set: {},
+      sources: xl,
+    })
+    gestures.push({
+      id: 'rad.trial',
+      action: 'rad.trial',
+      part: 'aioRadiator',
+      handle: 'HANDLE_rad.rail',
+      when,
+      axis: [1, 0, 0],
+      distance: 0.045,
+      roundTrip: true,
+      label,
+      wrongHint: label,
+      live: [{ node: 'PIVOT_rad.trial', from: {}, via: [{ pos: [0.006, 0, 0] }], to: {} }],
+      sources: xl,
+    })
+  }
+  for (const n of fanIds.slice(0, -1)) {
+    const id = 'rs' + n + '.branch'
+    const when = all(fanOn(n), not(n === 1 ? feeds[1] : thirdInChain), any(not(rad), topOpen))
+    const label = '扶住四位支路外壳，轻轻摆到看得清导向槽的位置。'
+    actions.push({
+      id,
+      label,
+      host: 'aioFan' + n,
+      handle: 'HANDLE_rs120.branch',
+      requires: when,
+      blockedReason: '先拔出串接端上的母头，再移动支线。',
+      set: {},
+      sources: fanRefs,
+    })
+    gestures.push({
+      id,
+      action: id,
+      part: 'aioFan' + n,
+      handle: 'HANDLE_rs120.branch',
+      when,
+      axis: [0, 1, 0],
+      distance: 0.032,
+      roundTrip: true,
+      label,
+      wrongHint: label,
+      live: [{ node: 'PIVOT_rs120.branch', from: {}, via: [{ rot: [{ axis: 'z', deg: 15 }] }], to: {} }],
+      sources: fanRefs,
+    })
+  }
   function screws(ids: string[], pieces: string[], part: string, mounted: Cond, turns: number, blockers: Blocker[] = []) {
     ids.forEach((id, i) => {
       const screw = screwTurns({
@@ -299,8 +433,29 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
         sources: manual,
         blockers,
       })
+      const finalTurn = part === 'cooler' ? screw.actions.find((a) => a.id === id + '.to2') : undefined
+      if (finalTurn)
+        finalTurn.blockers = [
+          ...blockers,
+          blocker(any(...nuts.map((n) => isSet(n + '.turn0'))), '先停，去对角让其余螺母起牙，再交替少量拧紧。'),
+        ]
       actions.push(...screw.actions)
-      gestures.push(...screw.strokes.map(({ stage }) => ({ ...stage, turnRadiusPx: 34 })))
+      for (const { stage } of screw.strokes) {
+        if (finalTurn && stage.action === finalTurn.id) {
+          const guard = finalTurn.blockers!.at(-1)!
+          gestures.push({
+            ...stage,
+            id: stage.id + '.wait',
+            action: undefined,
+            when: all(stage.when, guard.when),
+            live: [],
+            wrongHint: guard.reason,
+            sources: manual,
+            turnRadiusPx: 34,
+          })
+          gestures.push({ ...stage, when: all(stage.when, not(guard.when)), turnRadiusPx: 34 })
+        } else gestures.push({ ...stage, turnRadiusPx: 34 })
+      }
       poses.push({
         part,
         node: screw.node,
@@ -346,7 +501,7 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
       label,
       host: 'cooler',
       handle,
-      requires: when,
+      requires: id === 'aio.uncap' ? pumpDesk : when,
       blockedReason: '先把冷头移回桌面，露出冷板。',
       set,
       sources: manual,
@@ -392,7 +547,7 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     step(
       'Stand',
       '扶住板边，立起主板',
-      '先断电。抓住 PCB 边缘，将主板侧立在工作台的支位上，托稳主板，让插座背面朝外。',
+      '本演练用板托露出主板背面。抓住 PCB 板边立稳。真机托盘开孔若露出四个安装孔，可在箱内托住背板。',
       'm2Tighten',
       any(boardStand, plateOn),
       [put('motherboard', 'case.aio.boardStand')],
@@ -402,7 +557,7 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     step(
       'Backplate',
       '从背面装 LGA1700 水冷背板',
-      '保留插座原有的金属加固件。将水冷背板四个滑动螺座调至 LGA1700 孔距，从 PCB 背面穿过四孔。',
+      '保留插座原有的金属加固件。一手托住配套 B 背板，将四个固定孔对准主板散热器孔，贴住 PCB 背面。',
       'aioStand',
       plateOn,
       [put('aioBackplate', 'mb.aioBackplate')],
@@ -412,7 +567,7 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     step(
       'Standoffs',
       '从正面旋入四根 Intel 立柱',
-      '一手托稳背板，一手从正面用手拧入四根 Intel 立柱，直到都贴合。四根以一组落位。',
+      '一手托稳背板，一手从正面用手拧入四根矮肩交叉滚花的 C 立柱。遇到明显阻力，退回核对平台。',
       'aioBackplate',
       studsOn,
       [put('aioStandoffs', 'mb.aioStandoffs')],
@@ -427,6 +582,7 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
   benchSteps[1].shot!.lens!.azimuth = Math.PI / 2
   benchSteps[2].shot!.lens!.azimuth = -Math.PI / 2
   const pumpLead = parts.find((p) => p.id === 'coolerFanPlug')!.tether!
+  pumpLead.route!.push(...['pwmCorner', 'pwmTop'].map((tag) => ({ part: 'cooler', node: 'ROUTE_pump.' + tag, when: always })))
   pumpLead.route!.push({
     part: 'motherboard',
     node: 'ROUTE_mb.fan.PumpEdge',
@@ -451,8 +607,8 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
       label: '沿导槽抽下 Intel 固定架',
       host: 'cooler',
       handle: forkHandle,
-      requires: all(pumpDesk, not(forkOut)),
-      blockedReason: '将冷头放回桌边，握住预装 Intel 固定架。',
+      requires: all(pumpDesk, capRemoved, not(forkOut)),
+      blockedReason: '将冷头放回桌边，先取下运输硬罩，再握住预装 Intel 固定架。',
       set: { 'aio.intelForkOut': true },
       sources: manual,
     })
@@ -461,7 +617,7 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
       action: 'aio.removeIntelFork',
       part: 'cooler',
       handle: forkHandle,
-      when: all(pumpDesk, not(forkOut)),
+      when: all(pumpDesk, capRemoved, not(forkOut)),
       axis: [-1, 0, 0],
       distance: 0.075,
       label: '向侧面抽出固定架',
@@ -495,8 +651,8 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     const swap = step(
       'Fork',
       '将冷头换成 AMD 固定架',
-      '从冷头侧面沿导槽抽出预装 Intel 固定架。取 AMD 固定架，将开口一侧沿同一槽推到底。',
-      'coolerHooks',
+      '托稳已取下硬罩的冷头。让冷板朝上，勿触碰膏面。沿导槽抽出预装 Intel 固定架。取 AMD 固定架，将开口一侧沿同一槽推到底。',
+      'aioCap',
       inSlot('aioAmdBracket', 'pump.amdBracket'),
       [doAction('aio.removeIntelFork'), put('aioAmdBracket', 'pump.amdBracket')],
       'case.pumpDesk',
@@ -504,11 +660,15 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     )
     swap.shot!.anchor = 'cooler:HANDLE_aio.bracket'
     swap.shot!.offset = [0, 0, 0]
-    swap.shot!.lens = { span: 0.18, polar: 0.2, azimuth: Math.PI }
+    swap.shot!.lens = { span: 0.18, polar: 0.43, azimuth: Math.PI }
+    swap.guidedSolution = [
+      { when: not(forkOut), action: doAction('aio.removeIntelFork') },
+      { when: not(inSlot('aioAmdBracket', 'pump.amdBracket')), action: put('aioAmdBracket', 'pump.amdBracket') },
+    ]
     benchSteps.splice(0, 2, swap)
     Object.assign(benchSteps[1], {
       title: '在 AM5 原装背板旋入四根立柱',
-      body: '从主板正面把四根 AMD 立柱锁到原背板。背板和插座的固定螺钉保持原位。',
+      body: '从主板正面手拧四根高肩直纹的 E 立柱到原背板。遇到明显阻力，退回核对平台。背板和插座的固定螺钉保持原位。',
       after: ['s.aioFork'],
       shot: { kind: 'board', anchor: 'mb.aioStandoffs', offset: [0, 0.02, 0], lens: { span: 0.22, polar: 0.3, azimuth: 0.3 } },
       framing: 'board',
@@ -549,17 +709,21 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
         '从机尾握住顶盖拉片，向后滑出再提起，放到桌面标记处。确认冷排使用的 ' + fanCount + ' 个 120 mm 扇位已经留空。',
         intel ? 'epsCpu2' : 'epsCpu',
         any(topOpen, rad),
-        [put('topPanel', 'case.topDesk')],
+        [doAction('aio.slideTop'), put('topPanel', 'case.topDesk')],
         'case.top',
         0.55,
       ),
+      guidedSolution: [
+        { when: all(lidHome, not(slid)), action: doAction('aio.slideTop'), framing: 'detail', shot: lidShot },
+        { when: lidHome, action: put('topPanel', 'case.topDesk') },
+      ],
       sources: xl,
     },
     ...fanIds.map((n) =>
       fastenStep(
         'Fan' + n,
         '固定第 ' + n + ' 把冷排风扇',
-        '把 RS120 支撑筋侧朝向冷排，让气流由机箱内部向顶架排出。用四颗长螺丝穿过扇框旋入冷排，每个角对齐再交叉紧固。',
+        '找扇框侧面的风向箭头。箭头指向冷排，向机顶排风。先选好出线边。用四颗长螺丝穿过扇框旋入冷排，每个角对齐再交叉紧固。',
         n === 1 ? 'aioTop' : 'aioFan' + (n - 1),
         'aioFan' + n,
         'rad.fan' + n,
@@ -572,7 +736,9 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     step(
       'Radiator',
       '托住冷排，对正顶架',
-      '确认 CPU 供电已接好。握住冷排端箱，让管接头朝机头，从机箱内部将冷排贴在顶架下面，对正 ' + short.length + ' 个固定孔。',
+      '断电。托住端箱，从主侧大开口进箱，再托到顶架。另一端放稳。试装 52 mm 厚的带扇冷排，检查内存上缘、顶部 VRM、EPS 锁扣与出线弯位。确认扇叶能转、引线无夹压，再对正 ' +
+        short.length +
+        ' 个孔。顶住就退回调整。',
       'aioFan' + fanCount,
       rad,
       [put('aioRadiator', 'case.radiator')],
@@ -582,7 +748,9 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     fastenStep(
       'RadiatorScrews',
       '从机外固定冷排',
-      '继续扶住排体，从顶部钢架外侧将 ' + short.length + ' 颗短螺丝连同垫片交叉拧紧。使用套件的机箱固定螺丝。',
+      '到位后先复查内存、VRM、EPS 锁扣及线弯，拨动扇叶确认无擦碰。继续扶住排体，从顶部钢架外侧将 ' +
+        short.length +
+        ' 颗短螺丝连同垫片交叉拧紧。使用套件的机箱固定螺丝。',
       'aioRadiator',
       'aioRadiator',
       'case.radiator',
@@ -628,7 +796,7 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     step(
       'PumpLead',
       '将泵 PWM 线接到 CPU_FAN',
-      '按这款无灯版的接线图，把冷头引出的四孔泵线接到 CPU_FAN，由泵回报转速。',
+      '按 ' + sku + ' 手册，将两弯头之间引出的四孔泵线接 CPU_FAN，由泵回报转速。',
       'aioNuts',
       pumpPowered,
       [put('coolerFanPlug', 'mb.fan.CPU_FAN')],
@@ -639,8 +807,8 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
       'FanLeads',
       fanCount === 3 ? '给三把排扇分两路供电' : '串接两把排扇并接到 CPU_OPT',
       fanCount === 2
-        ? '将第二扇接到第一扇的四针串接头，再将第一扇的总线接到 CPU_OPT。两把排扇合计 0.8 A。'
-        : '将第二扇接到第一扇的串接头，第一扇接 CPU_OPT，第三扇单独接 CHA_FAN1。每把 0.4 A，两路分别为 0.8 A 和 0.4 A。三把合并会超过本板单口 1 A。',
+        ? '将第二扇四孔母头沿导向推入第一扇的串接端。外壳有四位，内有三针。第一扇接 CPU_OPT，两扇共 0.8 A。'
+        : '将第二扇四孔母头沿导向推入第一扇的四位三针串接端。第一扇接 CPU_OPT，第三扇单独接 CHA_FAN1。每把 0.4 A，两路分别为 0.8 A 和 0.4 A。三把合并会超过本板单口 1 A。',
       'aioPumpLead',
       all(...feeds),
       [1, 0, 2].slice(0, fanCount).map((i) => put(fanLeads[i], leadSlots[i])),
@@ -653,16 +821,29 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
         '推回机箱顶盖',
         '检查各排扇与软管、引线之间的空隙，对准顶盖卡舌，沿顶架滑回。',
         'aioFanLeads',
-        all(rad, inSlot('topPanel', 'case.top')),
-        [put('topPanel', 'case.top')],
+        all(rad, lidHome, not(slid)),
+        [put('topPanel', 'case.top'), doAction('aio.lockTop')],
         'case.top',
         0.53,
       ),
       sources: xl,
     },
   ]
+  caseSteps.at(-1)!.guidedSolution = [
+    { when: not(lidHome), action: put('topPanel', 'case.top') },
+    { when: all(lidHome, slid), action: doAction('aio.lockTop'), framing: 'detail', shot: lidShot },
+  ]
+  const trial = caseSteps.find((s) => s.id === 's.aioRadiator')!
+  trial.sources = [...xl, ...manual]
+  trial.variantNote =
+    (isXL
+      ? 'North XL 顶置 360 的排宽上限为 137 mm。'
+      : '标准 North 顶置 240 的排宽上限为 122 mm，相关板上元件限高 35 mm。34.9 mm 高的 FURY 仍须试装。') +
+    '本例接头朝机头，实机也可朝机尾。检查管长、弯折和扇叶。正常立放时冷排最高处应高于泵。'
   const fanStep = caseSteps.find((s) => s.id === 's.aioFanLeads')!
   fanStep.sources = fanRefs
+  fanStep.variantNote =
+    '先分别试走每路。随附一根 K 延长线，可用于较远的一路。其余线须够到有电流余量的针座，需要第二根延长线时另备。本演练泵线 300 mm、排扇接线总长 350 mm 均为走线估算。'
   // Change the view when the receiving socket moves from a fan frame to the
   // motherboard. Both the parked connector and its keyed target stay in sight.
   const wireStages = [1, 0, 2].slice(0, fanCount).map(i => {
@@ -713,8 +894,8 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
       Object.assign(lens, { polar: 0.87, azimuth: Math.PI, span: 0.205 })
     }
     if (row.id === 's.aioRadiatorScrews')
-      Object.assign(lens, fanCount === 2 || !intel ? { polar: 1.02, azimuth: -1.71 } : { polar: 1.14, azimuth: -1.77 })
-    if (row.id === 's.aioNuts') Object.assign(lens, { polar: 0.21, azimuth: -1.5 })
+      Object.assign(lens, fanCount === 2 || !intel ? { polar: 1.06, azimuth: -1.8 } : { polar: 1.08, azimuth: -1.77 })
+    if (row.id === 's.aioNuts') Object.assign(lens, { polar: 0.5, azimuth: Math.PI / 2 })
     if (row.id === 's.aioRadiator' || row.id === 's.aioPump') {
       const isPump = row.id === 's.aioPump'
       row.shot!.secondAnchor = isPump ? 'case.pumpDesk' : 'case.radiatorDesk'
@@ -723,9 +904,25 @@ export function makeLiquidKit(intel: boolean, isXL: boolean, fanCount: FanCount)
     }
     if (row.id === 's.aioLid' || row.id === 's.aioTop') {
       row.shot!.secondAnchor = 'case.topDesk'
-      Object.assign(lens, { span: 0.64, polar: 0.72, azimuth: Math.PI })
+      Object.assign(lens, { span: 0.64, polar: 1.08, azimuth: -2.44 })
     }
   }
+
+  if (!intel) {
+    const [cap] = caseSteps.splice(
+      caseSteps.findIndex((step) => step.id === 's.aioCap'),
+      1,
+    )
+    cap.after = ['s.coolerHooks']
+    benchSteps.unshift(cap)
+    caseSteps.find((step) => step.id === 's.aioPump')!.after = ['s.aioRadiatorScrews']
+  }
+
+  benchSteps[0].body = identify + benchSteps[0].body
+  benchSteps[0].sources = [
+    intel ? { ...manual[0], note:'Intel 步骤 1、2 说明背板从 PCB 背面安装。板托为本演练的支撑。' } : manual[0],
+    { id:'corsair.nautilus.new' },
+  ]
 
   return {
     intel,

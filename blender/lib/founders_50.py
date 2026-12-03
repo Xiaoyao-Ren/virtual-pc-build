@@ -26,7 +26,7 @@ def build_card(number, out, preview):
     ink = material('Warm white ink', (.76,.77,.74), .32,.37)
     keep = {'PCIe gold fingers', 'Native 16-pin receptacle', 'FE infinity frame', 'Reverse infinity frame'}
 
-    # The small centre board and separate edge connector leave both fin packs open behind the fans.
+    # The 5090 has two through-flow fin packs. The 5070 exhausts the bracket-side pack at the I/O plate.
     circuit_board(face, pcb, gold, profile([(193,10),(201,24),(213,51),(197,85),(196,116),
                                     (153,124),(111,76),(111,55),(93,39),(plate_x+8,39),(plate_x+1,31)]))
     centers = [-d.PCI_PCB_OFFSET, -d.PCI_PCB_OFFSET-d.PCI_PITCH]
@@ -43,9 +43,17 @@ def build_card(number, out, preview):
         slab(name,outer,depth,2,silver,face,.24,holes=[profile(window) for window in (left,right,top,bottom)])
         for cutout in (top,bottom):
             slab('Triangular saddle insert',profile(cutout),depth+.25,1.40,black,face)
+    if compact:
+        slab('5070 bracket-side backplate', profile(left), -3.3, 1.9, black, face)
+        # Longitudinal fins lead to the perforated I/O plate. The side rail
+        # ends either side of this exhaust opening.
+        for h in range(24, 129, 4):
+            end = min(148, 108 + 54 - abs(h - 75))
+            slab('Bracket exhaust fin', rect((plate_x + 7 + X(end))/2, H(h),
+                 X(end) - plate_x - 7, .55), -1.25, 28.4, fins, face)
     # Edge walls support both frames. Top centre is a separately notched cover for the power header.
     slab('Wraparound side rails',outer,-1.3,36,silver,face,
-         holes=[profile(rounded(rect(159.5,75,283,118),11,steps=5)),profile(rect(170,138,106,11))])
+         holes=[profile(rounded(rect(159.5,75,283,118),11,steps=5)),profile(rect(170,138,106,11))] + ([profile(rect(16,75,12,100))] if compact else []))
     cover = rounded(rect(X(169),-16.7,X(224)-X(114),37),2,steps=4)
     top_holes = [rounded(rect(X(150) if compact else 154,-16.7+dy,X(182)-X(118),1.8),.8,steps=3) for dy in (-8,-4,0,4,8)]
     top_holes.append(rounded(rect(X(203),-16.0,31,18),1.1))
@@ -54,7 +62,7 @@ def build_card(number, out, preview):
     label('Model etching','RTX '+str(number),4.4,(X(144),H(32),-3.37),silver,face,rotation=(180,0,0))
     # Fin blocks run through to the back face. Trim each fin to the trapezoidal windows.
     for x in range(19,300,3 if compact else 2):
-        if 154 < x < 162:
+        if 154 < x < 162 or compact and x <= 154:
             continue
         inner = max(0, min(x-105,211-x))
         for sign in (-1,1):
@@ -72,13 +80,14 @@ def build_card(number, out, preview):
         pivot = fan_rotor(face, number_in_card, (x,h,31.4))
         cylinder('Axial motor',14.7,6.2,(0,0,0),mat=fan,parent=pivot,sides=40)
         cylinder('Concentric rotor cap',11.8,.5,(0,0,3.25),mat=black,parent=pivot,sides=36)
-        for i in range(9):
+        blade_count = 7 if compact else 9
+        for i in range(blade_count):
             vertices=[]
             for j in range(8):
                 t=j/7
                 r=12.4+(radius-12.4)*t
                 for frac in (0,.5,1):
-                    a=2*pi*i/9 + .53*t*t+frac*(.50+.24*sin(pi*t))
+                    a=2*pi*i/blade_count + .53*t*t+frac*(.50+.24*sin(pi*t))
                     vertices.append((r*cos(a),r*sin(a),2.3-5.3*frac+1.5*sin(pi*frac)))
             quads=[(j*3+k,(j+1)*3+k,(j+1)*3+k+1,j*3+k+1) for j in range(7) for k in range(2)]
             blade=mesh_object('Swept axial fan blade',vertices,quads,fan,pivot)

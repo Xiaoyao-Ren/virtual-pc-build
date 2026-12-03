@@ -14,7 +14,7 @@ def add_spreader(face, module_gb):
                (65, 26), (63.5, 25.1), (62.8, 10.1), (63.6, 5), (-62.9, 5),
                (-63.3, 22), (-65.3, 24.2)]
     for side in (1, -1):
-        if side == 1 or module_gb == 32:
+        if side == -1 or module_gb == 32:
             for x in (-57, -45, -33, -21, 21, 33, 45, 57):
                 slab('DRAM package', rect(x, 12.8, 10.3, 12.5), min(side*.7, side*1.75), 1.05, chip, face, .2)
         slab('Black heat spreader', rounded(outline, .28), min(side*2.37, side*2.91), .54, metal, face)
@@ -28,6 +28,5 @@ def add_spreader(face, module_gb):
             slab('Raised diagonal', shape, min(side*2.91, side*3.31), .4, pressed, face)
     for text, size, x, y in [('KINGSTON',2.3,-56,25.6),('FURY',8.8,-56.8,16.0),('BEAST',4.3,8.9,14.2),('DDR5',2.9,48.8,30)]:
         label('Front lettering', text, size, (x,y,2.925), ink, face)
-    # Reverse-face data sticker; the density is visible even with one module installed.
+    # Unprinted reverse sticker. Retail lot markings are omitted.
     patches('Module sticker', [[(x,y,-2.925) for x,y in reversed(rect(-25,19,55,12))]], ink, face)
-    label('Module capacity', str(module_gb)+' GB', 2.1, (47.0,7.3,3.0), ink, face)

@@ -4,7 +4,7 @@ import { am5Content as content } from '../content/am5'
 import { buildContent, defaultSelection } from '../content/builds'
 import { installMatingFace } from './snap'
 import { instantiate } from './part-instance'
-import { activeRoute, outletReach, plugCableSpec, restOffset, routedCurves, setHangingPose } from './cable'
+import { activeDepartureMm, activeRoute, outletReach, plugCableSpec, restOffset, routedCurves, setHangingPose } from './cable'
 import { targetPoses } from '../engine/poses'
 import { bindPose } from './pose-node'
 import { completeState, demoState } from '../engine/presets'
@@ -143,6 +143,7 @@ it.each([
       const part = content.parts.find(p => p.id === id)!, tether = part.tether!
       const outlet = build.node(tether.host, tether.node)
       const routes = new Map(tether.route!.map(route => [route.part + ':' + route.node, build.node(route.part, route.node)]))
+      const departureMm = activeDepartureMm(tether, state)
       const via = activeRoute(tether, state, routes)
       const plug = instantiate((await loadModel(part.model)).scene)
       const grip = plug.nodes.get('HANDLE_plug.body')!
@@ -154,7 +155,7 @@ it.each([
         if (socket) socket.add(mount)
         else {
           outlet.add(mount)
-          setHangingPose(mount, outlet, outletReach(outlet, via, tether.lengthMm / 1000, tether.departureMm! / 1000),
+          setHangingPose(mount, outlet, outletReach(outlet, via, tether.lengthMm / 1000, departureMm / 1000),
             restOffset(tether, anchor?.userData.name ?? 'outlet', 0), undefined, 0, anchor)
         }
         mount.add(plug.root)
@@ -163,7 +164,7 @@ it.each([
         const points = [outlet, ...via, end].map(n => at(n).toArray())
         const approach = new Vector3(...slot?.cableApproach ?? [0, .035, 0] as const).applyQuaternion((socket ?? end).getWorldQuaternion(mount.quaternion.clone())).toArray()
         const curves = routedCurves(points, plugCableSpec(tether.lengthMm, tether.diameterMm), approach,
-          new Vector3(0, tether.departureMm! / 1000, 0).applyQuaternion(outlet.getWorldQuaternion(mount.quaternion.clone())).toArray())
+          new Vector3(0, departureMm / 1000, 0).applyQuaternion(outlet.getWorldQuaternion(mount.quaternion.clone())).toArray())
         checkWire(curves, tether.diameterMm! / 1000, tether.lengthMm / 1000, [...solids, ...plug.meshes])
         for (const [width, height] of canvases) {
           const camera = cameraFor('powerRear', destination ?? id, nodes, width, height)

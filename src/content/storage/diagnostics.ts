@@ -2,7 +2,7 @@ import type { Cond, PostRuleDef } from '../../engine/types'
 import { openCaseForRepair } from '../am5/case-access'
 import { all, doAction, isTurn, not, put } from '../am5/cooler'
 import {
-  remove,
+  remove, releaseData, releaseModular, releasePower,
   always,
   flat,
   steelOn,
@@ -50,7 +50,8 @@ export function storageDiagnostics({ c, drive, large, refs, electrical, inBay, p
     outcome: 'ok',
     certainty: 'confirmed',
     message: drive.name + ' 未识别。' + message,
-    explanation: '断电后复核此端。SATA 硬盘需要数据与供电两条完整通路。',
+    explanation: 'SATA 硬盘需要完整的数据和供电通路。如需重插，' +
+      (part === 'sataModular' ? releaseModular : part === 'sataDiskPower' ? releasePower : releaseData),
     repairStep: repairs(step),
     sources: electrical,
     demo: {
@@ -76,7 +77,7 @@ export function storageDiagnostics({ c, drive, large, refs, electrical, inBay, p
     outcome: 'ok',
     certainty: 'confirmed',
     message: '所选 SATA 硬盘尚未安装。',
-    explanation: '机箱内未装入这块盘。空盘也可完成自检并进入 BIOS。',
+    explanation: '这块盘尚未安装，存储列表不会显示它。机器仍可完成自检并进入 BIOS。接妥的新空盘会列出型号。安装可引导系统后才可从它启动。',
     demo: { base: 's.sataBoard', actions: normalTail },
     sources: refs,
     repairStep: [

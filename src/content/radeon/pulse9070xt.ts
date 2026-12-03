@@ -22,11 +22,11 @@ function headShot(lead: number, socket: number): NonNullable<StepDef['shot']> {
   const anchor = sockets[socket]
   // The second cable emerges from the forward shroud opening, beyond the card.
   if (lead === 1) return { kind: 'detail', anchor, secondAnchor: 'case:ROUTE_case.psu.pcie2.exit',
-    offset: [0, 0, .035], lens: { span: .22, distance: .8, polar: .35, azimuth: -2.6 } }
+    offset: [0, 0, -.035], lens: { span: .22, distance: .8, polar: .35, azimuth: -2.6 } }
   // If the forward lead already occupies socket A, see past its plug to the central lead.
   if (socket === 1) return { kind: 'detail', anchor, secondAnchor: 'case:ROUTE_case.psu.pcie.exit',
-    offset: [0, 0, .035], lens: { span: .22, distance: .8, polar: .35, azimuth: .8 } }
-  return { kind: 'detail', anchor, offset: [.01, -.035, .051],
+    offset: [0, 0, -.035], lens: { span: .22, distance: .8, polar: .35, azimuth: .8 } }
+  return { kind: 'detail', anchor, offset: [-.01, -.035, -.051],
     lens: { span: .24, polar: .4, azimuth: 2 * Math.PI / 3 } }
 }
 const generatedGuide = (preferred: number): NonNullable<StepDef['guidedSolution']> =>
@@ -92,7 +92,7 @@ export function withPulse9070XT(base: Content): Content {
   const makeSocket = (i: number): SlotDef => ({
     ...original,
     id: sockets[i],
-    cableApproach: [0, 0.044, 0.09],
+    cableApproach: [0, 0.044, -0.09],
     acceptsPart: [...device],
     sources: refs,
     setOnPlace: { [flags[i]]: true },
@@ -155,7 +155,7 @@ export function withPulse9070XT(base: Content): Content {
           shot: headShot(0, 0),
           after: ['s.gpuSupportPad', 's.pciePsu'],
           title: '接上第一只显卡八针插座',
-          body: '显卡顶边有两只相邻的 8 针座。握住一根 PCIe 线的 6+2 头，合齐两个半壳，对准键位并将卡扣压到位。',
+          body: '显卡顶边有两只相邻的 8 针座。握住一根 PCIe 线的 6+2 头，合齐两个半壳，让弹扣朝背板缺口，对准键位压到底。',
           done: any(full(0), full(1)),
           guidedSolution: generatedGuide(0),
           sources: refs,
@@ -175,7 +175,7 @@ export function withPulse9070XT(base: Content): Content {
       ]
     if (step.id === 's.hdmi')
       return [
-        { ...step, body: 'PULSE RX 9070 XT 的三槽挡板上有两个 HDMI 和两个 DisplayPort。将 HDMI 线插入任一 HDMI 口。' },
+        { ...step, body: '从机尾看 PULSE RX 9070 XT，沿挡板从定位舌到螺丝折耳依次是 HDMI、HDMI、DP、DP。将 HDMI 线插入任一 HDMI 口。' },
       ]
     return [step]
   })
@@ -187,6 +187,10 @@ export function withPulse9070XT(base: Content): Content {
       return [a]
     })
   }
+  const splitMistake = c.mistakes.find(rule => rule.id === 'cables.pcie6Only')!
+  splitMistake.when = any(...flags.map((flag, i) => all(inPort(i), not(isSet(flag)))))
+  splitMistake.hint = '两只 8 针座都须接满。断电后按扣拔出未合齐的插头，将 6+2 两半并齐再插回。'
+  splitMistake.sources = [{ id: 'gpu.spec', note: '两只 8 针座都须接满' }, { id: 'gpu.powerPhoto' }]
   const primary = c.postRules.find((r) => r.id === 'post.gpuNoPower')!
   const broken = (i: number): PostRuleDef => {
     const label = i ? '第二' : '第一'
@@ -226,6 +230,11 @@ export function withPulse9070XT(base: Content): Content {
   c.postDisplay!.signal = all(isSet('display.gpu'), powered)
   if (c.postDisplay!.noSignalHint)
     c.postDisplay!.noSignalHint.when = all(isSet('display.board'), { placed: 'gpu' }, not(powered))
+  const photos: Record<string, string> = {
+    'sapphire.lBracket': diagram,
+    'gpu.powerPhoto': 'https://lanoc.org/images/reviews/2025/sapphire_rx_9070_xt_pulse/image_21.jpg',
+    'gpu.ioPhoto': 'https://media.cdn.sapphiretech.com.cn/-/media/sites/sapphire/pim/product-images/11348_03_rx9070xt_pulse_16ggddr6/rx9070xt_pulse_photo_c02_800x500.ashx',
+  }
   const desc: Record<string, string> = {
     'gpu.spec': 'PULSE RX 9070 XT 16GB · 三槽尺寸、304 W 与双八针供电',
     'gpu.powerPhoto': 'PULSE RX 9070 XT · 双供电座接口照片',
@@ -234,10 +243,12 @@ export function withPulse9070XT(base: Content): Content {
   }
   c.sources = [
     ...c.sources.filter((s) => !Object.hasOwn(desc, s.id)),
+    { id: 'gpu.dimensions9070', title: '蓝宝石 PULSE RX 9070 XT 尺寸图',
+      url: 'https://media.cdn.sapphiretech.com.cn/-/media/sites/sapphire/components/picture-gallery/dimensions/9000-series/9070xt_pulse_dimension_1920x1060.ashx', accessed: '2026-12-03' },
     ...Object.entries(desc).map(([id, title]) => ({
       id,
       title,
-      url: id === 'sapphire.lBracket' ? diagram : product,
+      url: photos[id] ?? product,
       accessed: '2026-12-02',
     })),
   ]

@@ -1,7 +1,7 @@
 import { Box3, DoubleSide, Mesh, Ray, Sphere, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import type { BuildState, Content, PartDef } from '../engine/types'
-import { activeRoute, plugCableSpec } from '../scene/cable'
+import { activeDepartureMm, activeRoute, plugCableSpec } from '../scene/cable'
 import { CableShape } from '../scene/cable-shape'
 import { hangCableEnd, loadBuild } from './build-fixture'
 
@@ -34,7 +34,7 @@ export async function harnessPath(scene: Assembly, content: Content, state: Buil
   const offset = slot && (tether.approaches?.[slot.id] ?? slot.cableApproach)
   const guide = slot && offset ? { socket: node(slot.host, 'SLOT_' + slot.id), offset } : undefined
   const spec = plugCableSpec(tether.lengthMm, tether.diameterMm)
-  const { path, support } = new CableShape().read([outlet, ...via, end], spec, guide, tether.departureMm, tether.terminalMm)
+  const { path, support } = new CableShape().read([outlet, ...via, end], spec, guide, activeDepartureMm(tether, state), tether.terminalMm)
   const samples = path!.curves.flatMap(curve => curve.getSpacedPoints(Math.ceil(curve.getLength() / .0015)))
   if (support) samples.forEach(v => support.localToWorld(v))
   const startTangent = path!.curves[0].getTangent(0)

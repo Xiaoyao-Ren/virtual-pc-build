@@ -5,7 +5,7 @@ from pathlib import Path
 from mathutils import Matrix
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
-from am5_dimensions import DIMM_HEIGHT, DIMM_KEY_DEPTH, DIMM_KEY_WIDTH, DIMM_KEY_X, DIMM_WIDTH
+from am5_dimensions import DIMM_FINGER_X, DIMM_HEIGHT, DIMM_KEY_DEPTH, DIMM_KEY_WIDTH, DIMM_KEY_X, DIMM_WIDTH
 from common import empty, export_glb, material, mm, parse_args, render_preview, reset_scene
 from profiles import label, patches, rect, rounded, slab
 
@@ -24,25 +24,29 @@ alloy = material('Anodized graphite', (0.095, 0.12, 0.145), 0.64, 0.36)
 plate = material('Brushed aluminium', (0.23, 0.27, 0.30), 0.72, 0.32)
 accent = material('Copper inlay', (0.78, 0.40, 0.10), 0.65)
 print_ink = material('Light screen print', (0.81, 0.85, 0.83), 0.23)
+# Draft the outline from the KVR populated-face drawing, then orient it in
+# the press-pivot frame. The mounted +X end remains the active-latch end.
+key_from_front = -DIMM_KEY_X
 key_r = DIMM_KEY_WIDTH/2
-key = [(DIMM_KEY_X + key_r*cos(a*pi/12), DIMM_KEY_DEPTH-key_r + key_r*sin(a*pi/12))
+key = [(key_from_front + key_r*cos(a*pi/12), DIMM_KEY_DEPTH-key_r + key_r*sin(a*pi/12))
        for a in range(12, -1, -1)]
 # Slight taper of the contact edge, rounded key, and two latch recesses at each end.
 right = [(half, 0.9), (half, 8.1), (half-1.9, 8.1), (half-1.9, 11.0),
          (half, 11.0), (half, 14.7), (half-1.9, 14.7), (half-1.9, 17.6),
          (half, 17.6), (half, DIMM_HEIGHT-0.8), (half-0.8, DIMM_HEIGHT)]
-outline = [(-half+0.55, 0.5), (-30.6, 0.5), (-21.25, 0), (DIMM_KEY_X-key_r, 0),
-           *key, (DIMM_KEY_X+key_r, 0), (34.85, 0), (44.2, 0.5), (half-0.55, 0.5),
+outline = [(-half+0.55, 0.5), (-30.6, 0.5), (-21.25, 0), (key_from_front-key_r, 0),
+           *key, (key_from_front+key_r, 0), (34.85, 0), (44.2, 0.5), (half-0.55, 0.5),
            *right, *[(-x, y) for x, y in reversed(right)]]
 # Keep the PCB handle centred and axis-aligned; all hittable surfaces follow it.
 body = slab('HANDLE_dimm.body', outline, -0.69, 1.38, pcb, tilt_b, 0.04)
 body.location.x = mm(half)
-body.data.transform(Matrix.Rotation(pi / 2, 4, 'X'))
-face = empty('Module profile', rot_deg=(90, 0, 0), parent=body)
+body.data.transform(Matrix.Rotation(pi, 4, 'Z') @ Matrix.Rotation(pi / 2, 4, 'X'))
+face = empty('Module profile', rot_deg=(90, 0, 180), parent=body)
 
 # 75 + 69 contacts on each side, stopping either side of the physical key.
 contacts = []
-for x in [-63.45 + i*0.85 for i in range(75)] + [5.50 + i*0.85 for i in range(69)]:
+for installed_x in DIMM_FINGER_X:
+    x = -installed_x
     taper = max(0, min(1, (-21.25-x)/9.35), min(1, (x-34.85)/9.35))
     bottom = 0.12 + taper*0.5
     poly = [(x-0.31, bottom), (x+0.31, bottom), (x+0.31, 3.15),
@@ -54,7 +58,8 @@ module_gb = globals().get('fury_module_gb')
 if module_gb:
     # KF560C30BBEK2 dimension drawing, page 2. Both kits have the same stamped shell.
     from fury_beast import add_spreader
-    add_spreader(face, module_gb)
+    brand_face = empty('FURY badge face', rot_deg=(0, 180, 0), parent=face)
+    add_spreader(brand_face, module_gb)
 else:
     armor = [(-64.4, 29.8), (-60.0, DIMM_HEIGHT), (-25, DIMM_HEIGHT), (-22.8, 30.1),
              (23.3, 30.1), (25.3, DIMM_HEIGHT), (59.0, DIMM_HEIGHT), (64.4, 28.0),
@@ -84,4 +89,4 @@ else:
     label('Contact count', '288 PIN', 2.0, (-24, 14.9, 2.60), print_ink, face)
 
 export_glb(out)
-render_preview(preview, (0.50, -1.8, 0.83))
+render_preview(preview, (0.50, -1.8, 0.83) if module_gb else (-0.50, 1.8, 0.83))

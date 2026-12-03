@@ -1,5 +1,8 @@
-import type { Content, SourceDef } from '../engine/types'
+import type { Content, PostRuleDef, SourceDef } from '../engine/types'
 import { cpus, memories, type BuildSelection } from './catalog'
+import { all, any, not } from './am5/cooler'
+import { isSet } from './am5/flags'
+import { openCaseForRepair } from './am5/case-access'
 import { withSourceMap } from './source-map'
 
 const product = (id: string, title: string, url: string): SourceDef => ({ id, title, url, accessed: '2026-12-02' })
@@ -18,6 +21,11 @@ const amdSupport = product(
   'TUF GAMING B650-PLUS WIFI · 9000 系列处理器支持表',
   'https://www.asus.com/motherboards-components/motherboards/tuf-gaming/tuf-gaming-b650-plus-wifi/helpdesk_cpu/',
 )
+const zen5Storage = product(
+  'b650.zen5.storage',
+  '华硕 TUF GAMING B650-PLUS WIFI 规格 · Ryzen 9000 与 M.2 带宽',
+  'https://www.asus.com/us/motherboards-components/motherboards/tuf-gaming/tuf-gaming-b650-plus-wifi/techspec/',
+)
 const cpuSources = {
   r9600x: product(
     'amd.9600x',
@@ -32,6 +40,30 @@ const cpuSources = {
   i514400f: intelF,
 }
 
+// When a missing card first reaches its slot the ordinary guide takes over for
+// seating, bracket screws, the selected card's power leads, and the HDMI move.
+function discreteDisplayRule(content: Content, rule: PostRuleDef): PostRuleDef {
+  const missing = not({ placed: 'gpu' })
+  return {
+    ...rule,
+    certainty: 'confirmed',
+    when: any(rule.when, all(isSet('display.board'), missing)),
+    message: 'i5-14400F 没有核显，主板 HDMI 无信号。',
+    details: [
+      { when: missing, message: '未装独显。i5-14400F 的主板 HDMI 无信号。' },
+      { when: rule.when, message: '独显已就绪。HDMI 接在主板，本次无信号。' },
+    ],
+    explanation: 'i5-14400F 没有集成显卡。缺卡时先断电，装好独显并接好供电。独显已就绪时，把 HDMI 线移到显卡挡板。',
+    repairStep: [
+      ...openCaseForRepair.map(row => ({ ...row, when: all(missing, row.when) })),
+      ...content.steps.filter(s => ['s.pciScrews', 's.pciCovers', 's.gpuSeat'].includes(s.id))
+        .map(s => ({ step: s.id, when: all(missing, not(s.done)) })),
+    ],
+    rework: { ...rule.rework!, while: any(missing, rule.rework!.while) },
+    sources: [...rule.sources, { id: intelF.id }].filter((r, i, a) => a.findIndex(v => v.id === r.id) === i),
+  }
+}
+
 export function withProcessorMemory(content: Content, selection: Required<BuildSelection>): Content {
   const { cpu, memory } = selection
   const processor = cpus[cpu],
@@ -43,11 +75,11 @@ export function withProcessorMemory(content: Content, selection: Required<BuildS
     content = withSourceMap(
       content,
       intel ? { 'intel.14700k': source.id, 'z790.support': support.id } : { 'amd.7700x': source.id },
-      [source, support],
+      intel ? [source, support] : [source, support, zen5Storage],
     )
     const firmware = intel
-      ? '本演练采用支持 i5-14400F 的 Z790 固件。该处理器需要独立显卡。'
-      : processor.name + ' 使用 AM5 插座。演练采用 B650 BIOS 3281，支持这颗处理器。'
+      ? '华硕自 BIOS 1205 起验证 i5-14400F 的 B-0、C-0。真机先核对主板型号和当前 BIOS，再按本型号支持页选用含后续稳定性更新的正式版。14400F 需要独立显卡。'
+      : processor.name + ' 使用 AM5 插座。演练采用支持这颗处理器的 B650 BIOS 3281。真机换装前，核对主板完整型号、当前 BIOS 和该 CPU 的支持记录。版本过旧时，先按对应主板的说明更新。'
     content = {
       ...content,
       bios: { ...content.bios!, cpu: processor.name, integratedGraphics: !intel },
@@ -63,7 +95,10 @@ export function withProcessorMemory(content: Content, selection: Required<BuildS
                 (r, i, a) => a.findIndex((it) => it.id === r.id) === i,
               ),
             }
-          : step,
+          : !intel && step.id === 's.m2Insert'
+            ? { ...step, variantNote: '本板搭配当前 Ryzen 9000 处理器时，M.2_1 支持 PCIe 5.0 ×4。NM790 自身为 PCIe 4.0 ×4。PCIEX16_2 经 B650 最高工作在 PCIe 4.0 ×4，装入 M.2_3 后停用。',
+                sources: [...step.sources, { id: zen5Storage.id }] }
+            : step,
       ),
       postDisplay:
         intel && content.postDisplay
@@ -80,13 +115,7 @@ export function withProcessorMemory(content: Content, selection: Required<BuildS
           : content.postDisplay,
       postRules: intel
         ? content.postRules.map((rule) =>
-            rule.id === 'post.displayOnBoard'
-              ? {
-                  ...rule,
-                  certainty: 'confirmed',
-                  explanation: 'i5-14400F 没有集成显卡。将 HDMI 线接到已安装并供电的独立显卡。',
-                }
-              : rule,
+            rule.id === 'post.displayOnBoard' ? discreteDisplayRule(content, rule) : rule,
           )
         : content.postRules,
     }
@@ -115,10 +144,12 @@ export function withProcessorMemory(content: Content, selection: Required<BuildS
       step.id === 's.ram'
         ? {
             ...step,
-            variantNote: sku + ' 默认按 JEDEC 4800 MT/s 启动，6000 MT/s 对应内存配置文件。',
+            variantNote: step.variantNote + ' ' + sku + ' 默认按 JEDEC 4800 MT/s 启动。6000 MT/s 对应 XMP/EXPO 配置文件。',
             sources: [...(step.sources ?? []), { id: spec.id }],
           }
-        : step,
+        : step.id === 's.coolerFan' && selection.cooler === 'ba120'
+          ? { ...step, variantNote: step.variantNote + '这两款 FURY 马甲总高 34.9 mm。先确认 A2、B2 均已扣好。风扇就位后，目视确认扇框和钢丝扣没有压住内存。将风扇线移出叶轮范围，再固定钢丝扣。', sources: [...step.sources, { id: spec.id }] }
+          : step,
     ),
   }
 }

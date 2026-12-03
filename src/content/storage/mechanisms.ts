@@ -1,4 +1,4 @@
-import type { ActionDef, Cond, GestureStage, PivotPoses, SourceRef, Transform, Vec3 } from '../../engine/types'
+import type { ActionDef, Blocker, Cond, GestureStage, PivotPoses, SourceRef, Transform, Vec3 } from '../../engine/types'
 import { all, any, isTurn, not } from '../am5/cooler'
 import { initialTurn, isSet } from '../am5/flags'
 import { screwTurns } from '../am5/screws'
@@ -33,11 +33,12 @@ interface RotationMechanism {
   hint: string
   reason: string
   history: [forward: string, reverse: string]
+  blockers?: Blocker[]
   reverseRequires?: Cond
   reverseBlockedReason?: string
 }
 
-export function storageMechanisms({ c, large, xl, refs, inBay }: StorageSetup) {
+export function storageMechanisms({ c, large, xl, refs, inBay, looseCarrier }: StorageSetup) {
   const pose: Transform = { pos: [0, xl ? 0.252 : 0.244, 0.075], rot: [{ axis: 'x', deg: 90 }] }
   const flipPose: Transform = { pos: [0, 0.009, 0], rot: [{ axis: 'x', deg: 180 }] }
   const actions: ActionDef[] = [],
@@ -70,18 +71,29 @@ export function storageMechanisms({ c, large, xl, refs, inBay }: StorageSetup) {
         label: hint,
         host: part,
         handle,
+        blockers: mechanism.blockers,
         requires: when,
         blockedReason: forward ? reason : (mechanism.reverseBlockedReason ?? reason),
         sources: refs,
         set: { [stateFlag]: forward, ...writes(mechanism.history[index]) },
       })
+      const blockers = mechanism.blockers ?? []
+      const direction: Vec3 = forward ? axis : [-axis[0], -axis[1], -axis[2]]
+      const clear = blockers.map(blocker => not(blocker.when))
+      for (const [i, blocker] of blockers.entries()) {
+        gestures.push({
+          id: action + '.blocked.' + i, part, handle, axis: direction, distance: 0.12,
+          when: all(forward ? atRest : not(atRest), ...clear.slice(0, i), blocker.when),
+          live: [], wrongHint: blocker.reason, sources: blocker.sources,
+        })
+      }
       gestures.push({
         id: action,
         part,
         handle,
         action,
-        when,
-        axis: forward ? axis : [-axis[0], -axis[1], -axis[2]],
+        when: all(when, ...clear),
+        axis: direction,
         distance: 0.12,
         maxTravelPx: 68,
         live: [{ node, from, via: [via], to }],
@@ -110,6 +122,13 @@ export function storageMechanisms({ c, large, xl, refs, inBay }: StorageSetup) {
     node: 'PIVOT_case.storageStand',
     handle: 'HANDLE_case.stand',
     allowed: turnSafe,
+    blockers: [{
+      when: all(at('gpu', 'mb.pcie16_1'), not(all(...c.slots
+        .filter(slot => /^case\.pci[234]$/.test(slot.id))
+        .map(slot => isTurn('case.pciScrew' + slot.id.slice(-1), 2))))),
+      reason: '保持机箱当前姿态。托住显卡，先锁好全部机尾挡板螺丝。',
+      sources: [{ id: 'asus.gpuInstall' }, ...refs],
+    }, looseCarrier],
     atRest: flat,
     stateFlag: 'storage.upright',
     target: pose,

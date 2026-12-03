@@ -2,6 +2,10 @@ import type { Action, Cond, SlotDef, StepShot, Vec3 } from '../../engine/types'
 import { all, doAction, isTurn, not } from '../am5/cooler'
 import { isSet } from '../am5/flags'
 
+export const releaseData = '断电后握住数据头外壳，按住金属弹片，沿插拔轴平直退出。'
+export const releaseModular = '断电后按住电源端 6 针头的塑料扣，握壳平直退出。'
+export const releasePower = '断电后握住盘端 15 针头外壳，沿接口平直退出。'
+export const modularOrder = '本演练在电源入仓、机箱立起且钢板打开后才接 SATA 模组头。真机可在断电时先预接，视仓口空间而定。'
 export const at = (part: string, slot?: string | string[]): Cond => ({ placed: part, in: slot })
 export const remove = (part: string): Action => ({ type: 'remove', part })
 export const always = all()

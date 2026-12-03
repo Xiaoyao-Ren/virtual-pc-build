@@ -157,6 +157,9 @@ export const clearCpuFan = boardLeads.flatMap(part =>
 
 const skipRear = { flag: 'skip.rearFan', when: { not: rearMounted }, label: '跳过，保留原配后位' }
 const optional = '后扇选装。原配后位可以留空。'
+export function rearFanHeaderBody(location: string) {
+  return optional + location + '将插头导槽对准定位舌片压入。若 CHA_FAN1 已占用，可接到高亮的空闲插座。四个 CHA_FAN 插座任选其一都可以。'
+}
 export const fanSteps: StepDef[] = [
   { id: 's.frontFanChain', title: '把上前扇接到下前扇的串接口', after: ['s.fpHda'], certainty: 'hint', framing: 'case',
     body: '沿上方前扇的引线找到四孔插头，再找到下扇四孔头旁的短分支，沿它找到串接座。握住插头外壳，将外侧两条导轨对准座口的凹槽，推到底。也可以把两把前扇分别接到空闲的 CHA_FAN。',
@@ -184,7 +187,7 @@ export const fanSteps: StepDef[] = [
     solution: [fitScrews, ...tighten.map(row => row.action)],
     guidedSolution: [{ when: { not: screwsInPlace }, action: fitScrews }, ...tighten], sources: rearMountRefs },
   { id: 's.rearFanPlug', optional: skipRear, title: '把后扇风扇线接到 CHA_FAN', after: ['s.rearFanScrews'], certainty: 'hint', framing: 'board',
-    body: optional + '在 M.2_1 靠后置 I/O 的一端找到 CHA_FAN1，将插头导槽对准定位舌片压入。若 CHA_FAN1 已占用，可接到高亮的空闲插座。四个 CHA_FAN 插座任选其一都可以。',
+    body: rearFanHeaderBody('在 M.2_1 靠后置 I/O 的一端找到 CHA_FAN1。'),
     variantNote: '引线长 500 mm；扇框出线点、走线和插头停放位置为估算。', done: { placed: lead, in: chaHeaders },
     ...headerSolutions(lead, chaHeaders[0]), sources: [...rearMountRefs, boardHeaderRef] },
 ]

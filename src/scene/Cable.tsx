@@ -8,8 +8,8 @@ import { CableShape } from './cable-shape'
 
 const direct: Object3D[] = []
 
-export function HangingPlug({ outlet, tether, rotation, children, via = direct }: {
-  outlet: Object3D; tether: NonNullable<PartDef['tether']>; rotation: Rotation; children: ReactNode; via?: Object3D[]
+export function HangingPlug({ outlet, tether, departureMm, rotation, children, via = direct }: {
+  outlet: Object3D; tether: NonNullable<PartDef['tether']>; departureMm: number; rotation: Rotation; children: ReactNode; via?: Object3D[]
 }) {
   const mount = useRef<Group>(null)
   useFrame(() => {
@@ -18,7 +18,7 @@ export function HangingPlug({ outlet, tether, rotation, children, via = direct }
     const anchor = via.at(-1)
     const offset = restOffset(tether, anchor?.userData.name ?? 'outlet', rotation)
     const restFloor = floorY + (tether.tipBelowOriginMm ?? 0) / 1000
-    setHangingPose(mount.current, outlet, outletReach(outlet, via, tether.lengthMm / 1000, (tether.departureMm ?? 0) / 1000), offset, frame, restFloor, anchor)
+    setHangingPose(mount.current, outlet, outletReach(outlet, via, tether.lengthMm / 1000, departureMm / 1000), offset, frame, restFloor, anchor)
   }, -0.125) // After the host drag and live poses, before the cable samples its endpoints.
   return <group ref={mount}>{children}</group>
 }
@@ -31,7 +31,7 @@ export function Cable({ from, to, spec, guide, departureMm, terminalMm, via = di
   const nodes = useMemo(() => [from, ...via, to], [from, via, to])
   const guided = !!guide || !!departureMm
   const shape = useMemo(() => new CableShape(), [])
-  useLayoutEffect(() => { invalidate() }, [spec.lengthM, spec.radiusM, spec.liftM, spec.floorY, guided, terminalMm, invalidate])
+  useLayoutEffect(() => { invalidate() }, [spec.lengthM, spec.radiusM, spec.liftM, spec.floorY, guided, departureMm, terminalMm, invalidate])
   useFrame(() => {
     const tube = mesh.current
     if (!tube) return

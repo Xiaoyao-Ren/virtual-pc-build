@@ -220,7 +220,7 @@ export const steps: StepDef[] = [
   },
   ramStep('s.ram', 'A2', 'ram1', {
     body: prepare + ramInstructions,
-    variantNote: '从 CPU 向外依次为 A1、A2、B1、B2。握板边，避开金手指。',
+    variantNote: '从 CPU 起选第 2 槽 A2。向外依次为 A1、A2、B1、B2。握板边，避开金手指。',
     sources: [{ id: 'asus.precautions' }, { id: 'asus.rogHandling', note: '第 14 部分步骤 2：拿内存边缘，不碰金手指' }],
   }),
   ramStep('s.ramB2', 'B2', 'ram2', {

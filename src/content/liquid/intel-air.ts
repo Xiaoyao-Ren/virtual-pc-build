@@ -21,7 +21,7 @@ const prep: StepDef[] = [
     id: 's.baBackplate',
     after: ['s.baStand'],
     title: '装入利民 C 背板',
-    body: '将 C 背板的滑动螺座置于 1700 位置。托住 PCB 边缘，从板背对正四个安装孔，保留插座自身的加固件。',
+    body: '本演练已预设 1700 档。真机沿滑道向外，把 C 背板四角的滑块都推到 1700 位置。扶住主板边缘，从背面对准四处双位置孔中孔距较大的一档。插座原有加固件留在板上。',
     sources: refs,
   },
   {
@@ -75,13 +75,13 @@ export function withIntelAir(content: Content): Content {
         return [
           {
             ...s,
-            body: '将 D 金属扣具放在 CPU 两侧。两条支架的 LGA1700 安装孔对准蓝色 M 胶柱，中央螺柱朝上。',
+            body: '将 D 金属扣具放在 CPU 两侧。弯耳朝内，中央螺柱朝上。每端用连通孔靠外的 1700 孔瓣对准蓝色 M 胶柱。四处都能直落再带上 E 螺丝，勿用螺丝硬拉支架。',
             variantNote: undefined,
             sources: refs,
           },
         ]
       case 's.coolerBracketScrews':
-        return [{ ...s, body: '从正面将四颗 Intel E 螺丝穿过 D 支架和蓝色 M 胶柱，对角交替拧入 C 背板。', sources: refs }]
+        return [{ ...s, body: '本演练将 E 螺丝预放在孔位。真机从配件包取四颗 E，从正面穿过 D 支架和蓝色 M 胶柱，对角交替拧入 C 背板。', sources: refs }]
       case 's.coolerPlug':
         return [
           {
@@ -141,10 +141,14 @@ export function withIntelAir(content: Content): Content {
               snapOffsets: plateSlot.snapOffsets,
               sources: refs,
             }
-          : s,
+          : s.kind === 'coolerBracket'
+            ? { ...s, blockedReason: '先把四个蓝色 M 胶柱套在 C 背板露出的螺座上，再放 D 支架。', sources: refs }
+            : s,
       ),
       { ...standSlot, sources: refs },
-      { ...plateSlot, requires: upright, removeRequires: all(upright, not(spacersPlaced)), sources: refs },
+      { ...plateSlot, requires: upright, removeRequires: all(upright, not(spacersPlaced)),
+        removeBlockedReason: '先断电。若已装风扇和塔体，先依次拆下。托稳板背，卸下 E 螺丝、D 支架和蓝色 M 胶柱。将主板放回板托，托住并取下 C 背板。插座原有加固件留在板上。',
+        sources: refs },
     ],
     actions: content.actions.filter((row) => !hook(row.id)),
     gestures: content.gestures.filter((row) => !hook(row.id)),
@@ -154,6 +158,9 @@ export function withIntelAir(content: Content): Content {
     mistakes: content.mistakes.map((m) => ({ ...m, demo: convert(m.demo) })),
     postRules: content.postRules.map((rule) => ({
       ...rule,
+      ...(rule.id === 'post.coolerOldPaste' && {
+        explanation: '重新安装散热器前，断电后用异丙醇和无绒布清除顶盖和底座上的旧导热膏。待两面洁净、干燥后重新涂膏。',
+      }),
       demo: convert(rule.demo),
       repairStep: Array.isArray(rule.repairStep)
         ? rule.repairStep.flatMap((row) =>
@@ -166,7 +173,9 @@ export function withIntelAir(content: Content): Content {
         : rule.repairStep,
     })),
   }
-  return withSourceMap(adapted, { 'thermalright.ba120se': source, 'ek.am5': source }, [
+  return withSourceMap(adapted, { 'thermalright.ba120se': source, 'ek.am5': source, 'amd.tim': 'intel.tim', 'amd.paste': 'intel.tim' }, [
+    { id: 'intel.tim', title: 'Intel · 重新安装散热器前清洁两面并重新涂膏',
+      url: 'https://www.intel.com/content/www/us/en/support/articles/000005576/processors.html', accessed: '2026-12-03' },
     {
       id: source,
       title: '利民 Burst Assassin 120 SE 安装折页 · INTEL LGA1700/1851、C 背板与 M 胶柱',

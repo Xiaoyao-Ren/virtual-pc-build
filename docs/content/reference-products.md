@@ -79,7 +79,12 @@
 | --- | --- | --- |
 | 主板 | PCB 为 305 × 244 mm，本项目约定板厚 1.6 mm。后置 I/O、两组供电散热片、两片 M.2 散热片、PCIe 长槽和芯片组按布局图及元件面照片定位。扣具、连接器、散热片的高度和局部轮廓为估算。 | [手册 1-2][layout] · [华硕元件面产品图][board-photo] |
 | AM5 CPU | 模型以 AM5 标称 40 × 40 mm 作外廓，未取得桌面版 7700X 封装公差图。按 AMD 折页标出的插槽顶边朝上时，CPU 和插槽的 Pin 1 均在左上角。顶盖边缘的八个开口及基板上下边缘靠左偏置的两个定位缺口参照实物正面图。厚度、缺口半径、顶盖台阶与电容位置为估算。 | [封装尺寸][package-size] · [AMD 安装图 3][amd] · [Ryzen 7 7700X 实物正面图][cpu-photo] |
-| DDR5 UDIMM | 金士顿 KVR48U40BS8-16 的 PCB 宽 133.35 mm、高 31.25 mm。按图纸第 2 页下方尺寸图，金手指朝下，缺口中心距左边 68.10 mm，槽宽 1.50 mm，最高处距接合面 3.85 mm。模型与四个槽共享中心偏移 1.425 mm。两面的 288 个触点按正反视图分组，触点宽度与倒角、散热马甲和卡扣细部为估算。马甲是演练用通用低矮外形。 | [金士顿规格书，Rev. B，第 1–2 页][ddr5-drawing] |
+| DDR5 UDIMM | 金士顿 KVR48U40BS8-16 的 PCB 宽 133.35 mm、高 31.25 mm。从八颗芯片面看，金手指朝下，缺口中心距左边 68.10 mm，槽宽 1.50 mm，最高处距接合面 3.85 mm。装入 B650 或 Z790 后，四个槽的隔键均向板底固定端偏移约 1.4 mm，长触点排靠板顶活动扣。两面的 288 个触点按正反视图分组，触点宽度与倒角、散热马甲和卡扣细部为估算。马甲是演练用通用低矮外形。 | [金士顿规格书，Rev. B，第 1–2 页][ddr5-drawing] · [B650 元件面原照](https://dlcdnwebimgs.asus.com/gain/d52e1dd0-6b0b-4c62-a625-01c5e41a8b07/) |
+| FURY Beast | KF560C30BBEK2-32 和 -64 的马甲高 34.9 mm。正读品牌、金手指朝下时，缺口在中线左边。首启采用 JEDEC 4800 MT/s，6000 MT/s 对应 XMP/EXPO。装内存侧风扇时确认 A2、B2 已扣好，扇框与钢丝扣均未压住马甲。 | [32 GB 图纸](https://www.kingston.com/datasheets/KF560C30BBEK2-32.pdf#page=2) · [64 GB 规格](https://www.kingston.com/datasheets/KF560C30BBEK2-64.pdf) · [Z790 元件面原照](https://dlcdnwebimgs.asus.com/gain/391f8852-89ee-4429-bf08-48b3be125099/) |
+| Core i5-14400F / i7-14700K | Pin 1 在左下。两短边的定位缺口上下同列，两列整体偏向右侧。轻放前目视检查插座和处理器接触面。歪针或有异物就停手。扶住抬起的杆，从侧面取下细长护套。保留首次锁紧时弹出的 PnP 盖，寄修空插座时装回。 | [Intel 740518 图 2-1](https://edc.intel.com/output/DownloadPdfDocument?id=6542#page=9) · [华硕安装图](https://dlcdnets.asus.com/pub/ASUS/mb/LGA1700/TUF_GAMING_Z790-PLUS_WIFI/E21279_TUF_GAMING_Z790-PLUS_WIFI_UM_WEB.pdf#page=36) · [寄修要求](https://dlcdnets.asus.com/pub/ASUS/mb/LGA1700/TUF_GAMING_Z790-PLUS_WIFI/E21279_TUF_GAMING_Z790-PLUS_WIFI_UM_WEB.pdf#page=16) |
+| Z790 固件和显示 | i7-14700K 的 B-0 和 i5-14400F 的 B-0、C-0 均自 BIOS 1205 起验证。换装前再查后续正式版的稳定性更新。14400F 没有核显。缺独显时断电装卡、接好供电，再把显示线接到显卡。 | [CPU 支持清单](https://www.asus.com/uk/motherboards-components/motherboards/tuf-gaming/tuf-gaming-z790-plus-wifi/helpdesk_qvl_cpu/) · [固件更新](https://www.asus.com/motherboards-components/motherboards/tuf-gaming/tuf-gaming-z790-plus-wifi/helpdesk_bios/) · [Intel F 系列说明](https://www.intel.com/content/www/us/en/support/articles/000027144/processors/intel-core-processors.html) |
+| Ryzen 5 9600X / Ryzen 7 9800X3D | 演练的 B650 使用 BIOS 3281。更换这两颗 Ryzen 9000 前，先核对实板完整型号、当前 BIOS 和对应 CPU 支持记录。顶盖显示完整型号，省略批次码。 | [CPU 支持清单](https://www.asus.com/us/supportonly/tuf%20gaming%20b650-plus%20wifi/helpdesk_cpu/) · [BIOS 更新记录](https://www.asus.com/motherboards-components/motherboards/tuf-gaming/tuf-gaming-b650-plus-wifi/helpdesk_bios/) |
+| BA120 SE 的 LGA1700 扣具 | 保留插座加固件，把 C 背板四角滑块推到 1700 位置，对较大孔距。正面套蓝 M，D 的连通孔选靠外一瓣，螺柱朝上。真机从配件包取 E 螺丝。再次安装塔体前，先清除顶盖和底座的旧膏，待两面干燥后重涂。 | [利民折页](https://download.thermalright.com/manuals/BURSTASSASSIN120SE.pdf#page=1) · [Intel 导热材料说明](https://www.intel.com/content/www/us/en/support/articles/000005576/processors.html) |
 
 [board-photo]: https://dlcdnwebimgs.asus.com/files/media/7f358aac-d2d6-4dd0-8fba-dea85469a22e/V1/img/spec-performance.png
 [package-size]: https://en.wikipedia.org/wiki/Socket_AM5
@@ -116,7 +121,7 @@
 
 | 项目 | 依据与模型取值 |
 | --- | --- |
-| 槽位 | CPU 与第一根 PCIe 长槽之间的短散热片盖 M.2_1，板底的长片共盖 M.2_2、M.2_3。以 Ryzen 7000 为例，M.2_1 直连 CPU，支持 PCIe 5.0 ×4、Key M、2242/2260/2280。下方 PCIEX16_2 为物理 x16 长槽，经 B650 芯片组最高工作在 PCIe 4.0 ×4。装入 M.2_3 后整条 PCIEX16_2 停用，本例 SSD 位于 M.2_1。见[扩展槽表 vi][pcie-spec]、[布局图 1-2][layout]、[手册 1-4 第 6 项][m2-spec]、[手册 vii 存储规格][m2-summary]及[同板实拍][m2-covers]。 |
+| 槽位 | CPU 与第一根 PCIe 长槽之间的短散热片盖 M.2_1，板底的长片共盖 M.2_2、M.2_3。搭配 Ryzen 7000 或 9000 时，M.2_1 直连 CPU，支持 PCIe 5.0 ×4、Key M、2242/2260/2280。下方 PCIEX16_2 为物理 x16 长槽，经 B650 芯片组最高工作在 PCIe 4.0 ×4。装入 M.2_3 后整条 PCIEX16_2 停用，本例 SSD 位于 M.2_1。见[扩展槽表 vi][pcie-spec]、[布局图 1-2][layout]、[手册 1-4 第 6 项][m2-spec]、[手册 vii 存储规格][m2-summary]、[当前 Storage 规格](https://www.asus.com/us/motherboards-components/motherboards/tuf-gaming/tuf-gaming-b650-plus-wifi/techspec/)及[同板实拍][m2-covers]。 |
 | 散热片与螺丝 | 短片两端各一颗十字螺丝。左端对着 2280 固定柱，右端位于接口外侧、略靠 CPU，旁边另有通向主板安装孔的开孔。用十字螺丝刀完全拧松两颗再提起。1-15 第 6 步要求用原螺丝装回。华硕本型号产品页列出可拆式防脱螺丝，模型按正常拆散热片时两颗随片移动。见[1-14 图 1、2][m2-fit]、[1-15 步骤 5、6][m2-cover]、[厂商防脱螺丝说明][m2-diy]及[短片正面实拍][m2-covers]。 |
 | Q-Latch | 1-2 页的 2280 孔位于接口左侧。按 1-14 图 C，先让手柄指向远离接口的一侧（板左）。按图 D、E 插入、压住，再从元件面看顺时针转约四分之一圈，偏心压边搭到尾部半圆缺口旁的 PCB 上。方向取自手册，90° 为依图估算。见[布局图 1-2][layout]、[1-14 图 C–E][m2-fit]。 |
 | 两层橡胶 | 1-14 图 B 的方形垫位在 2242 与 2260 两孔之间，两层在同一位置。默认橡胶已装，兼容双面固态。单面固态可选装随板小方垫，先揭掉其底部离型纸，再贴到原有橡胶正上方。回盖前另揭散热片导热垫上的膜。演练可跳过附加垫。双面固态禁止叠加。见[1-14 步骤 3B 及方框][m2-fit]、[1-15 备注][m2-cover]、[三个槽的裸板实拍][m2-bare]。 |
@@ -272,7 +277,7 @@ North 底板的进风口配有抽拉滤网。给底部留出进风空间。本�
 
 保持市电线拔下。桌上接好 EPS 和主板 24 针线后，把原配 PCIe 线的一体 8 针端接到 CPU / PCIe 区任一空座。入仓后漏接时，先断电拔线。只解除已经扣合、会被拉紧的板端和显卡端。托住电源，松框抽回仓口补接，再锁框并接回刚才拔下的线。桌面预接顺序与罩孔走线均为提示级。[RM850x 模组面][rm-modular] · [RMx 安装手册][case-psu] · [AMP GH 安装指南 Step 01](https://www.phanteks.com/manuals/AMP_GH_Installation_Guide_v1.1.pdf#page=2) · [North 第 11 页][case-panels]
 
-锁好显卡挡板后，从电源罩开口拿起 6+2 头，让 2 针半壳与 6 针壳贴紧齐平，弹扣朝风扇侧，对准卡顶 8 针座一起压到底。旧链接若只插了六针，断电拔线，按扣握壳拔出整头，两半并齐后整头插回。拔卡或抽出电源前先释放插头卡扣，握住外壳拔出。[海盗船 CPU / PCIe 线识别](https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/which-psu-cables-go-where/) · [华硕 I.1–3 机械安装、II 辅助供电、Q1 拆卸][gpu-install] · [显卡顶边照片][gpu-top]
+在华硕 DUAL 上，锁好显卡挡板后，从电源罩开口拿起 6+2 头，让 2 针半壳与 6 针壳贴紧齐平，弹扣朝风扇侧，对准卡顶 8 针座一起压到底。旧链接若只插了六针，断电拔线，按扣握壳拔出整头，两半并齐后整头插回。拔卡或抽出电源前先释放插头卡扣，握住外壳拔出。[海盗船 CPU / PCIe 线识别](https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/which-psu-cables-go-where/) · [华硕 I.1–3 机械安装、II 辅助供电、Q1 拆卸][gpu-install] · [显卡顶边照片][gpu-top]
 
 ## 显卡
 
@@ -308,7 +313,7 @@ North 底板的进风口配有抽拉滤网。给底部留出进风空间。本�
 
 ## 显卡安装
 
-关闭电源，拔下市电线，让机箱主板托盘朝上。本演练在主板落平、EPS 和 24 针主板线接好后安装显卡。找到丝印 PCIEX16_1 的第一条银色长槽，把显卡的双槽金属挡板比到机尾，确认双槽挡板、2.5 槽散热罩、线束与电源罩均有空间，再拆对应挡片。[华硕主板图 1-2][layout] · [Intel 装机指南，步骤 7–8](https://www.intel.com/content/www/us/en/gaming/resources/how-to-build-a-gaming-pc.html) · [华硕显卡安装说明][gpu-install]
+以下步骤以 B650 和华硕 DUAL 双槽挡板为例。关闭电源，拔下市电线，让机箱主板托盘朝上。本演练在主板落平、EPS 和 24 针主板线接好后安装显卡。找到丝印 PCIEX16_1 的第一条银色长槽，把显卡的双槽金属挡板比到机尾，确认双槽挡板、2.5 槽散热罩、线束与电源罩均有空间，再拆对应挡片。[华硕主板图 1-2][layout] · [Intel 装机指南，步骤 7–8](https://www.intel.com/content/www/us/en/gaming/resources/how-to-build-a-gaming-pc.html) · [华硕显卡安装说明][gpu-install]
 
 1. **先拆下对应的两片 PCI 挡片。** 用 PH2 十字螺丝刀逆时针卸下每片的滚花头螺丝，让挡片下舌脱出定位缝，取走挡片，留好两颗原螺丝。按本模型对位，从机顶数是第 2、3 片（hint）。散热器厚 2.5 槽，相邻空间也要给散热罩留空。[North 手册，第 15 页][gpu-north] · [显卡规格][gpu-dual] · [双槽挡板照片][gpu-io]
 2. **对准并落座。** 先打开槽尾卡扣。托稳卡身，让金属挡板下舌进入机尾与主板间的定位缝，同时将金手指缺口对准槽内隔键。若折耳翘起、挡板顶住 PCB 或两端对不齐，先提起重对。沿垂直主板的方向均匀压到底，确认槽尾卡扣已自动闭合。若误开压柄，断电拔线。托住卡身，检查两端平齐，再压到底让卡扣自动闭合。[华硕安装步骤 1–3、Q6][gpu-install] · [本板卡扣照片](https://dlcdnwebimgs.asus.com/gain/d52e1dd0-6b0b-4c62-a625-01c5e41a8b07/w1000)
@@ -369,14 +374,31 @@ North 手册第 27 页左图将风扇放在机尾格栅内侧，四枚螺丝从�
 
 以下为建模**估算（hint）**。以扇框中心为原点，支撑筋面朝局部 −Z，出线口放在框角 (−47, 60, −7.8) mm，浮雕气流箭头放在 +X 侧的一根框角连接筋上。叶片曲面、支撑筋厚度、护套和引线折弯位置按产品外观近似。螺丝采用 PH2 十字槽，头径 7.6 mm、头高 2.1 mm、头下长 8 mm、螺纹大径 3.8 mm。动画沿用电源螺丝的两圈行程和 25.4/32 mm 螺距，均为估算。[Aspect 12 PWM 外观与包装清单](https://www.fractal-design.cn/products/fans/aspect/aspect-12-pwm/black/)
 
-后扇练习建议将 500 mm 引线接到 M.2_1 靠后置 I/O 一端的 CHA_FAN1。四个 CHA_FAN 都能完成接线。引线从扇框的护套直出约 5 mm 后弯向主板。接板底两个插座时，从显卡长边上方绕过，再落到插座。经过点和靠机尾的插头停放位置为估算（hint）。后置风扇选装。原配后位可留空，一次跳过安装、固定和接线。后扇已经贴上时，应固定四角或将它拆下。装反时的风向提醒为 hint。[华硕板图 1-2][layout] · [调研 §6 机箱风扇](../research/2026-11-27-显卡线缆跳线风扇调研.md)
+标准 North 后扇练习建议将 500 mm 引线接到 CHA_FAN1。B650 的座在 M.2_1 靠后置 I/O 的一端。Z790 的座在 CPU 插座左下、M.2_1 散热片上方。四个 CHA_FAN 都能完成接线。引线从扇框的护套直出约 5 mm 后弯向主板。接板底两个插座时，从显卡长边上方绕过，再落到插座。经过点和靠机尾的插头停放位置为估算（hint）。后置风扇选装。原配后位可留空，一次跳过安装、固定和接线。后扇已经贴上时，应固定四角或将它拆下。装反时的风向提醒为 hint。[华硕 B650 板图 1-2][layout] · [华硕 Z790 板图，PDF 第 14 页](https://dlcdnets.asus.com/pub/ASUS/mb/LGA1700/TUF_GAMING_Z790-PLUS_WIFI/E21279_TUF_GAMING_Z790-PLUS_WIFI_UM_WEB.pdf#page=14) · [调研 §6 机箱风扇](../research/2026-11-27-显卡线缆跳线风扇调研.md)
+
+## 可选显卡、原生电源线与 SATA 盘
+
+- **显卡固定与拆卸。** B650 顶部长槽丝印为 PCIEX16_1，Z790 为 PCIEX16(G5)。两款 PULSE 的 6+2 插头弹扣均朝背板缺口。9060 XT 用一只 8 针。9070 XT 用两根独立线接满两座，其机尾挡板从定位舌到折耳依次为 HDMI、HDMI、DP、DP。锁好所有挡板螺丝后才转动机箱。拆卡前断电、拔线、托稳卡身，卸下挡板螺丝和随卡支架。B650 压开槽尾扣，Z790 按 Q-Release，确认解锁再垂直取卡。[蓝宝石 9070 XT 产品图册](https://www.sapphiretech.com/en/consumer/pulse-radeon-rx-9070-xt-16g-gddr6) · [9060 XT 顶边实拍](https://www.nikktech.com/main/images/pics/reviews/sapphire/pulse_rx_9060_xt_16gb/sapphire_pulse_radeon_rx_9060_xt_16gb_review_11.jpg) · [华硕 Q-Release 拆卡说明](https://www.asus.com/support/faq/1047530/)
+- **FE 原生供电。** 2024 非 SHIFT 款 RM850x 和 RM1000x 均随附一根 650 mm 的 600 W 原生线。握壳沿座轴压实，两端卡扣扣牢后，从插壳出线处留约 30 mm 再缓弯。SENSE0/SENSE1 报告可用功率，即使能点亮也要断电检查两端插壳有无缝隙。[CORSAIR 随箱清单](https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/rmx-atx-31-psus-cable-compatibility/) · [RM1000x FAQ](https://www.corsair.com/us/en/p/psu/cp-9020271-na/rmx-series-rm1000x-fully-modular-power-supply-cp-9020271-na) · [RM850x 送测原线清单，第 3 页](https://www.cybenetics.com/evaluations/psus/2399/en/pdf/#page=3)
+- **装盘和拆线。** 扶住钢侧板，后移解锁、上沿外倾，再提离下缘。复装先挂下沿，再合拢、前推并锁好螺丝。2.5 英寸托架先挂定位耳再锁机尾侧。3.5 英寸盘用四只胶垫和带肩螺钉固定，回仓先挂箱底钩，再锁水平底脚。盘架锁好后再合板或转箱。断电后握壳拔线，7 针数据头先按金属扣，模组 6 针头先按塑料扣，盘端 15 针直头握壳平拔。[North 机箱手册](https://assets.fractal-design.com/files/uxzbxy2o/production/6f9ccb3a36843c7b3e696a62dfa5e7370db78da7.pdf#page=17) · [SATA-IO 可释放锁扣](https://sata-io.org/system/files/specifications/SerialATA_Revision_3_5_Gold.pdf#page=108)
+- **SATA 接线与识别。** 本演练在电源入仓、机箱立起且钢板打开后接 SATA 模组线。真机可在断电时先预接，视仓口空间而定。未安装的盘不会出现在 BIOS 存储列表。接妥的新空盘会列出型号，安装可引导系统后才可从它启动。混合配置中的 M.2 与 SATA 各自枚举。[华硕磁盘识别](https://www.asus.com/global/support/faq/1044083/) · [华硕 BIOS 启动项](https://www.asus.com/support/faq/1042868/)
+
+## NAUTILUS RS 顶置水冷与 North XL
+
+先读包装料号。本演练采用 CW-9060088-WW（240）或 CW-9060089-WW（360）。LGA1700 使用固定四孔 B 背板与矮肩交叉滚花的 C 立柱。AM5 保留主板背板，使用高肩直纹的 E 立柱。两种平台都用带弹簧和套筒的 F 螺母。让四角全部起牙，再对角交替压紧。CW-9061060-WW 的扣具和接线按单独手册核对。[第一代合订手册](https://www.corsair.com/us/en/explorer/diy-builder/cpu-coolers/nautilus-240-360-rs/) · [CW-9061060-WW 手册](https://www.corsair.com/us/en/explorer/diy-builder/cpu-coolers/nautilus-360-rs/)
+
+断电试托带扇冷排，总厚约 52 mm。标准 North 顶部支持 240 mm，排宽上限为 122 mm，相关板上元件限高 35 mm。本例 FURY 高 34.9 mm。North XL 顶置 360 mm 的排宽上限为 137 mm。检查内存、VRM 和 EPS 锁扣与出线弯位，确认扇叶能转再锁螺丝。冷排接头可以朝前或朝后。正常立放时，冷排最高处须高于泵。[North 兼容说明](https://support.fractal-design.com/support/solutions/articles/4000189453-north-radiator-compatibility) · [North XL 手册第 39 页](https://assets.fractal-design.com/files/uxzbxy2o/production/b9da6c6ccec21bb0859a91f1f2f5c424048391d1.pdf#page=40) · [FURY 尺寸图第 2 页](https://www.kingston.com/datasheets/KF560C30BBEK2-32.pdf#page=2)
+
+泵线接 CPU_FAN。第二扇的四孔母头沿键槽推入第一扇线上四位三针的串接端。两扇共 0.8 A，第一扇接 CPU_OPT。360 的第三扇单接 CHA_FAN1。先试走两路，随附一根 K 延长线。移出整组冷排前先拔掉上板插头，排扇间的短串线可以保留。本演练对泵线和排扇接线路径分别按 300、350 mm 估算。[配件 K、准备及接线图](https://www.corsair.com/us/en/explorer/diy-builder/cpu-coolers/nautilus-240-360-rs/)
+
+North XL 的三把原配前扇已接在托盘背面 FAN1–3，只有 FAN1 回报转速。检查分口要先打开背线侧钢板。三前扇最高共 0.72 A，从 1 A 主板针座取电，还剩 0.28 A。选装的后扇最高 0.37 A，单独接主板。集线器总线长度按 450 mm 估算。[Fractal 集线器照片与接法](https://support.fractal-design.com/support/solutions/articles/4000203868-north-xl-fan-compatibility-and-fan-hub)
 
 ## 开机外部接口
 
 - **RM850x（2024）。** 原厂风扇朝上照片中 C14 在翘板右侧，旋钮在翘板下方。North 风扇朝下安装后，从机尾看 C14 在左、旋钮在上，左端直线 I 接通、右端圆圈 O 断开。布局与标记为 confirmed，以下尺寸为估算（hint）。翘板两端各偏转 8°，帽面为 18.6 × 12.2 mm。C14 法兰为 23 × 35 mm，插口约 15.6 × 27.4 mm。C13 鼻部插入 13 mm，握持外壳为 21 × 31 × 27 mm。[原厂交流面正视图](https://d1q3zw97enxzq2.cloudfront.net/images/RMx_Fan_Speed_Knob.width-2160.png) · [调研 §1](../research/2026-11-28-开机自检调研.md)
 - **视频输出。** TUF GAMING B650-PLUS WIFI 后视图最左列上层是单削角 DP（1），下层是双削角 HDMI（8）。DUAL-RTX5060TI-O16G 的挡板有一只 HDMI 和三只 DP。接口种类和数量为 confirmed，模型口沿为 14.4 × 4.94 mm，舌片厚约 0.7 mm。HDMI 插头鼻部长 6.3 mm，握持外壳为 17 × 8.2 × 18 mm。这些尺寸为估算（hint）。[华硕主板手册 1-8](https://dlcdnets.asus.com/pub/ASUS/mb/Socket%20AM5/TUF%20GAMING%20B650-PLUS%20WIFI/E21902_TUF_GAMING_B650-PLUS_WIFI_UM_V3_WEB.pdf#page=18) · [本卡规格][gpu-dual] · [显卡挡板原图][gpu-io]
 - **开机键与指示灯。** 机箱立正、木条面朝人，从玻璃侧到右钢板依次是圆形开机键、耳机、麦克风、两个 USB-A、USB-C、电源灯条。模型圆键直径 14.2 mm、行程 1.1 mm。USB-C 外端的灯条为 1.2 × 32 mm，中心距圆键 121 mm，暖白亮色为 `#ffddaa`。这些尺寸和色值均为估算（hint）。主板四个 Q-LED 的顺序与指示色为 confirmed，透镜外形和灯亮时的具体色值为估算。[North 顶视原图][north-io-top] · [黑色机型音频标记][north-io-detail] · [通电实拍][north-io-lit] · [North 手册印刷页 14](https://assets.fractal-design.com/files/uxzbxy2o/production/6f9ccb3a36843c7b3e696a62dfa5e7370db78da7.pdf#page=15) · [调研 §2](../research/2026-11-28-开机自检调研.md)
-- **轻载风扇。** 华硕 DUAL-RTX5060TI-O16G 的 0dB 功能在 GPU 低于 50 °C 且功耗低时停扇（confirmed）。装机演练在整机自检成功或仅无显示信号、且显卡正确供电时，让五款显卡的叶轮缓慢转动，供观察供电状态。动画转速为教学设定。RM850x 在零转速模式下可以停扇（confirmed）。[华硕产品页 0dB Technology](https://www.asus.com/motherboards-components/graphics-cards/dual/dual-rtx5060ti-o16g/) · [RMx 手册 Fan Speed Knob](https://www.corsair.com/uk/en/explorer/diy-builder/power-supply-units/corsair-rmx-series/)
+- **轻载风扇。** 华硕 DUAL-RTX5060TI-O16G 的 0dB 功能在 GPU 低于 50 °C 且功耗低时停扇（confirmed）。装机演练在整机自检成功或仅无显示信号、且显卡正确供电时，让所选显卡的叶轮慢转，便于观察。真卡轻载可停扇，判断供电还要检查两端插头。RM850x 在零转速模式下可以停扇（confirmed）。[华硕产品页 0dB Technology](https://www.asus.com/motherboards-components/graphics-cards/dual/dual-rtx5060ti-o16g/) · [RMx 手册 Fan Speed Knob](https://www.corsair.com/uk/en/explorer/diy-builder/power-supply-units/corsair-rmx-series/)
 - **桌面附件。** 以下数值均为桌面布局估算（hint）。插座为 80 × 80 × 20 mm，世界坐标定位点为 (−0.940, 0.0198, −0.480) m。显示器外壳宽 488、高 283、厚 27 mm，屏面为 480 × 270 mm，屏面中心位于 (0.290, 0.2998, −0.380) m，绕竖轴旋转 −112°。交流线长 1.8 m、外径 8 mm。HDMI 线长 3.0 m、外径 6 mm，线从显示器背面绕过机箱外缘后接到机尾。
 
 [fan-pin-layout]: https://dlcdnets.asus.com/pub/ASUS/mb/Socket%20AM5/TUF%20GAMING%20B650-PLUS%20WIFI/E21902_TUF_GAMING_B650-PLUS_WIFI_UM_V3_WEB.pdf#page=13

@@ -1,5 +1,6 @@
 import type { Content, StepDef, StepShot, Transform } from '../../engine/types'
 import { all, doAction, not } from '../am5/cooler'
+import { rearFanHeaderBody } from '../am5/fans'
 import { isSet, lever } from '../am5/flags'
 import { PLATE_RESTING_DEG } from '../am5/poses'
 import { intelPower } from './power'
@@ -54,7 +55,7 @@ function adaptMechanics(c: Content) {
     handle: sleeveHandle,
     label: '取下压杆护套',
     requires: all(isSet(lever.open), not(removed)),
-    blockedReason: '抬起压杆，握住中段的护套取下。',
+    blockedReason: '扶住抬起的压杆，从侧面取下中段护套。',
     sound: 'place',
     set: { [sleeveRemoved]: true },
     sources: cpuRefs,
@@ -63,7 +64,7 @@ function adaptMechanics(c: Content) {
     if (action.id.startsWith('lever.pushDown') || action.id.startsWith('lever.tuck')) {
       action.blockers = [
         ...(action.blockers ?? []),
-        { when: all(not(removed), { placed: 'cpu' }), reason: '先取下压杆中段的塑料护套。', sources: cpuRefs },
+        { when: all(not(removed), { placed: 'cpu' }), reason: '扶住抬起的压杆，先从侧面取下中段护套。', sources: cpuRefs },
       ]
     }
     if (action.id === 'pcieLatch.open') {
@@ -118,9 +119,9 @@ function platformSteps(steps: StepDef[]): StepDef[] {
     if (step.id === 's.openPlate') step.title = '抬起靠电源插座一侧的板边，翻开载板'
     if (step.id === 's.placeCpu') {
       step.body =
-        '捏住处理器边缘，把金色三角对准插座的三角，再核对两个短边上的四处定位缺口。从正上方轻放，检查四角是否平稳；若有翘起，垂直提起重新对位。'
-      step.variantNote = '本演练使用支持 i7-14700K 的固件。华硕 CPU 支持表给出的最低 BIOS 版本为 1205。'
-      step.sources = [...cpuRefs, { id: 'z790.support' }]
+        '先目视检查插座触点和 CPU 接触面。发现歪针、异物或损伤就停手，勿碰针脚。捏住处理器边缘，对准左下角三角和短边的四处定位缺口。从正上方轻放。检查四角是否平稳，有翘起就垂直提起重对。勿平推、摇晃或按压 CPU。'
+      step.variantNote = '华硕自 BIOS 1205 起验证 i7-14700K。真机先核对主板完整型号和当前 BIOS，再按本型号支持页选用含后续稳定性更新的正式版。'
+      step.sources = [...cpuRefs, { id: 'z790.socket' }, { id: 'z790.support' }, { id: 'z790.updates' }]
     }
     if (step.id === 's.closePlate')
       return [
@@ -130,7 +131,7 @@ function platformSteps(steps: StepDef[]): StepDef[] {
           title: '取下压杆中段的保护套',
           shot: cpuShot,
           after: ['s.closePlate'],
-          body: '保持压杆抬起，取下金属杆上细长的塑料护套并收好。留在载板上的方形插座保护盖会在首次锁紧时顶出。',
+          body: '扶住抬起的压杆，从侧面取下细长的塑料护套并收好。留在载板上的方形插座保护盖会在首次锁紧时顶出。',
           done: isSet(sleeveRemoved),
           solution: [doAction('intel.removeLeverSleeve')],
           sources: cpuRefs,
@@ -152,11 +153,14 @@ function platformSteps(steps: StepDef[]): StepDef[] {
     if (step.id === 's.gpuSeat') {
       step.title = '按下 Q-Release，装入顶部长 PCIe 插槽'
       step.body =
-        '按下内存槽下方的 Q-Release 按钮，使 PCIe 槽尾卡扣完全打开。托住卡身，对齐金手指、挡板和插槽，垂直压入直到卡扣自动扣紧。'
+        '在 U32G1_78 内侧、DIMM 外侧找到 Q-Release 按钮。按下按钮，让顶部长槽的槽尾卡扣打开。托住卡身，对齐金手指、挡板和插槽，垂直压入直到卡扣自动扣紧。'
       step.variantNote =
         '拆卸时先断电并解除显示线、供电线与挡板螺丝。托住显卡轻轻抬起，同时按 Q-Release，再垂直取出。'
       step.sources = [...(step.sources ?? []), { id: 'z790.qrelease' }]
     }
+    if (step.id === 's.storeCover') step.sources.push({ id: 'z790.socket' })
+    if (step.id === 's.rearFanPlug')
+      step.body = rearFanHeaderBody('在 CPU 插座左下方、M.2_1 散热片上方找到印有 CHA_FAN1 的四针座。')
     if (step.id === 's.hdmi')
       step.body = '本次装机使用独显作为主显示设备。将显示器的 HDMI 线接入显卡挡板的 HDMI 口，核对显示器输入源。'
     return [step]

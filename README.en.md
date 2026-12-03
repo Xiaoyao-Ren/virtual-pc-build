@@ -50,7 +50,7 @@ One wrong sentence in a build guide can damage someone's hardware, so accuracy c
 - Every step, warning and power-on symptom cites its source. Official manuals come first, then reputable community guides.
 - Anything without enough support is marked as a hint. Lamp states, temperatures and fan behaviour without a source are not made up.
 - Limits of the simulation are worded as limits of this exercise, not as rules of real hardware.
-- The text is written by AI and then reviewed by independent AI sessions that open the original manuals. The latest review checked 361 claims and listed 101 issues. See the [resolution table](docs/superpowers/plans/2026-12-01-plan8-逐条落实.md) and the [reviews](docs/content) (in Chinese).
+- The text is written by AI and then reviewed by independent AI sessions that open the original manuals. The 1 December review checked 361 claims and listed 101 issues ([resolution table](docs/superpowers/plans/2026-12-01-plan8-逐条落实.md)). On 3 December, three more reviews covered the new Intel platform, top-mounted AIO coolers, new graphics cards and SATA storage. They listed 94 issues; all but one (removing the case front panel, deferred) are resolved ([rulings](docs/superpowers/plans/2026-12-03-plan11-计划10内容审查落实.md); results [A](docs/superpowers/plans/2026-12-03-plan11-逐条落实-A.md), [B](docs/superpowers/plans/2026-12-03-plan11-逐条落实-B.md), [C](docs/superpowers/plans/2026-12-03-plan11-逐条落实-C.md)). The [reviews](docs/content) are in Chinese.
 - **No human expert has reviewed it.** Dimensions marked as estimates are model values, not measurements.
 
 > **When working on real hardware, follow your own manuals.**

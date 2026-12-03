@@ -1,7 +1,7 @@
 import type { Action, Cond, Content, Demo, StepDef, Transform } from '../../engine/types'
 import { all, any, doAction, isTurn, not, put, turns } from '../am5/cooler'
 import { initialTurn, isSet } from '../am5/flags'
-import { cardSeated } from '../am5/gpu'
+import { cardSeated, coversHeld, screwsHeld } from '../am5/gpu'
 import { screwTurns } from '../am5/screws'
 import { caseModel } from '../am5/case'
 
@@ -43,6 +43,7 @@ function includeFourth(rows: Action[]): Action[] {
 }
 
 export function installSupport(c: Content) {
+  const slotName = c.parts.some(p => p.model === 'motherboard_z790_atx') ? 'PCIEX16(G5)' : 'PCIEX16_1'
   const boardGlassBlock = c.slots.find((slot) => slot.id === 'gpu.pcie8')!.blockers![0]
   const cover = c.parts.find((p) => p.id === 'pciCover3')!
   c.parts.push(
@@ -182,15 +183,23 @@ export function installSupport(c: Content) {
   })
   const blocked = { when: mounted, reason: '先托稳显卡，卸下支撑架。', sources: refs }
   const cardSlot = c.slots.find((s) => s.id === 'mb.pcie16_1')!
+  const lift = c.actions.find(a => a.id === 'gpu.lift')!
+  const releaseScrews = '托住显卡，卸下全部三枚机尾挡板螺丝。'
+  for (const blocker of [...cardSlot.removeBlockers!, ...lift.blockers!]) {
+    if (blocker.reason === screwsHeld.reason) blocker.reason = releaseScrews
+  }
+  for (const gesture of c.gestures.filter(g => g.id.startsWith('gpu.lift.blocked'))) {
+    if (gesture.wrongHint === screwsHeld.reason) gesture.wrongHint = releaseScrews
+  }
+  const coversBlock = cardSlot.blockers!.find(b => b.reason === coversHeld.reason)!
+  coversBlock.reason = '先取出机尾第 2、3、4 位的全部挡片。'
   cardSlot.blockers!.unshift({
     when: { occupied: 'case.pci4' },
     reason: '卸下第三片挡板，为三槽显卡让出机尾位置。',
     sources: refs,
   })
   cardSlot.removeBlockers!.unshift(blocked)
-  c.actions
-    .find((a) => a.id === 'gpu.lift')!
-    .blockers!.unshift(blocked, { when: not(isTurn(fourth, 0)), reason: '先卸下第三枚挡板螺丝。', sources: refs })
+  lift.blockers!.unshift(blocked, { when: not(isTurn(fourth, 0)), reason: '先卸下第三枚挡板螺丝。', sources: refs })
   const supportPart = put('gpuSupport', mount)
   const adjust = [doAction('support.adjust'), ...turns(nut, 1, 2)]
   const addRework = (rows: NonNullable<StepDef['guidedSolution']>) =>
@@ -233,7 +242,7 @@ export function installSupport(c: Content) {
           ...step,
           title: '卸下三个相邻扩展槽的挡片螺丝',
           shot: screwsShot,
-          body: 'PULSE RX 9070 XT 的整块金属挡板占三个槽。按 PCIe 插槽对准第 2、3、4 行，逐颗松开螺丝，留作同时固定显卡和托架。',
+          body: 'PULSE RX 9070 XT 的整块金属挡板占三个槽。将顶部加固长槽 ' + slotName + ' 对准第 2、3、4 行，逐颗松开螺丝，留作同时固定显卡和托架。',
           variantNote: undefined,
           done: all(step.done, any(isTurn(fourth, 0), not({ occupied: 'case.pci4' }))),
           solution: includeFourth(step.solution),
@@ -245,7 +254,9 @@ export function installSupport(c: Content) {
         {
           ...step,
           title: '取下三片相邻的 PCI 挡片',
-          body: '将三片挡片逐一向上抽出，移到桌面的空位。',
+          body: '先让下舌退出机尾定位缝，再逐片提到桌面。',
+          sources: [{ id: 'gpu.dimensions9070', note: '挡板占三个槽位' },
+            ...step.sources.filter(ref => ref.id.includes('north')).map(ref => ({ id: ref.id, note: '挡片下舌和固定螺丝' }))],
           done: all(step.done, { placed: 'pciCover4', in: 'bench.pciCoverDesk4' }),
           solution: [...step.solution, put('pciCover4', 'bench.pciCoverDesk4')],
         },
@@ -284,7 +295,8 @@ export function installSupport(c: Content) {
         shot: screwsShot,
         after: ['s.gpuSupport'],
         body: '托住卡身与支架，依次将三枚原螺丝穿过支架和挡板折耳，拧入机尾。',
-        variantNote: undefined,
+        variantNote: '拆卡前断电，拔下显示线和两根供电线。托稳显卡，松开旋钮、卸下三枚螺丝和支架。' +
+          (slotName === 'PCIEX16(G5)' ? '按下主板 Q-Release 按钮，确认解锁后垂直取卡。' : '压开槽尾卡扣，垂直取卡。'),
         done: all(cardSeated, rearTight),
         solution: includeFourth(step.solution),
         sources: refs,

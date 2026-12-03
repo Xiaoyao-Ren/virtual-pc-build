@@ -5,10 +5,12 @@ import { validateContent } from './validate'
 it('validates a routed tether, its part and condition references, and its node prefix', () => {
   const c = structuredClone(route)
   expect(validateContent(c)).toEqual([])
-  const point = c.parts.find(p => p.id === 'tip')!.tether!.route![0]
+  const tether = c.parts.find(p => p.id === 'tip')!.tether!
+  const point = tether.route![0]
   Object.assign(point, { part: 'missing-room', node: 'SLOT_wrong', when: { placed: 'missing-box' } })
+  tether.departureOverride = { when: { placed: 'missing-psu' }, mm: 5 }
   const issues = validateContent(c).join('\n')
-  for (const value of ['missing-room', 'SLOT_wrong', 'missing-box']) expect(issues).toContain(value)
+  for (const value of ['missing-room', 'SLOT_wrong', 'missing-box', 'missing-psu']) expect(issues).toContain(value)
 })
 
 it('rejects a tether whose host is itself tethered', () => {

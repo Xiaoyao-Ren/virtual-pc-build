@@ -40,6 +40,11 @@ export function cableSurface(outlet: Object3D): CableSurface {
 
 type Tether = NonNullable<PartDef['tether']>
 
+export function activeDepartureMm(tether: Tether | undefined, build: BuildState) {
+  const override = tether?.departureOverride
+  return override && evalCond(override.when, build) ? override.mm : tether?.departureMm ?? 0
+}
+
 export function activeRoute(tether: Tether | undefined, build: BuildState, routes: Map<string, Object3D>): Object3D[] {
   return (tether?.route ?? []).flatMap(point => {
     const node = routes.get(point.part + ':' + point.node)

@@ -3,6 +3,7 @@ import { boardGlassBlock, boardInCase } from '../am5/case-access'
 import { all, any, isTurn, not } from '../am5/cooler'
 import {
   at,
+  releaseData, releasePower, releaseModular, modularOrder,
   always,
   upright,
   flat,
@@ -19,7 +20,7 @@ import {
 } from './conditions'
 import type { StorageSetup } from './setup'
 
-export function storageHardware({ c, drive, large, xl, refs, bay, inBay, connected, psuPorts }: StorageSetup) {
+export function storageHardware({ c, drive, large, xl, refs, bay, inBay, looseCarrier, connected, psuPorts }: StorageSetup) {
   const glassAccess = { ...boardGlassBlock, sources: refs }
   const rearAccess: Blocker[] = [
     {
@@ -30,7 +31,7 @@ export function storageHardware({ c, drive, large, xl, refs, bay, inBay, connect
     },
     {
       when: steelOn,
-      reason: '先拧松钢侧板的手拧螺丝，将侧板向机尾滑出并取下。',
+      reason: '松开钢板手拧头，扶板后移，上沿外倾，再提离下沿。',
       sources: refs,
       guideSteps: [
         { when: not(thumbsAt(0)), step: 's.sataSteelLoose' },
@@ -172,6 +173,7 @@ export function storageHardware({ c, drive, large, xl, refs, bay, inBay, connect
     {
       ...fixSlot('case.steel', 'sataSteel', 'case', 'sataSteel'),
       dropZone: { parts: ['case'] },
+      blockers: [looseCarrier],
       requires: upright,
       blockedReason: '先立稳机箱，再扣上钢侧板。',
       removeRequires: all(upright, thumbsAt(0)),
@@ -192,7 +194,7 @@ export function storageHardware({ c, drive, large, xl, refs, bay, inBay, connect
       requires: all(not(tilt), any(not(disk), allFixed)),
       blockedReason: '把盘的四颗螺丝拧紧，将托架翻回安装朝向。',
       removeRequires: all(isTurn('carrier.lock', 0), not(connected)),
-      removeBlockedReason: '松开托架锁紧螺丝，先拔下盘端两根线再移动托架。',
+      removeBlockedReason: '先松托架螺丝，拔下盘端两根线。' + releaseData + releasePower,
       setOnPlace: writes('returned'),
     },
     {
@@ -216,7 +218,7 @@ export function storageHardware({ c, drive, large, xl, refs, bay, inBay, connect
         requires: boardInCase,
         blockedReason: '先将主板装入机箱，再接入已从走线孔引出的数据线。',
         invariant: boardInCase,
-        invariantReason: '先拔下主板端的 SATA 数据线。',
+        invariantReason: '先拔下主板端的 SATA 数据线。' + releaseData,
         blockers: [glassAccess],
         removeBlockers: [glassAccess],
         marker: { center: [0, 0, 0], size: [0.015, 0.006] },
@@ -228,11 +230,11 @@ export function storageHardware({ c, drive, large, xl, refs, bay, inBay, connect
       (id): SlotDef => ({
         ...fixSlot(id, 'sataPsu', 'psu', 'sataModular'),
         requires: at('psu', 'case.psu'),
-        blockedReason: '先把电源装入底仓。',
+        blockedReason: modularOrder,
         blockers: rearAccess,
         removeBlockers: rearAccess,
         invariant: at('psu', 'case.psu'),
-        invariantReason: '先从电源拔下 SATA 模组线。',
+        invariantReason: releaseModular,
         marker: { center: [0, 0, 0], size: [0.014, 0.01] },
         matingFace: [0.014, 0.01],
         cableApproach: [0, 0.021, 0],
@@ -251,7 +253,7 @@ export function storageHardware({ c, drive, large, xl, refs, bay, inBay, connect
         requires: all(disk, inBay),
         blockedReason: '先把装有硬盘的托架推回机箱。',
         invariant: all(disk, inBay),
-        invariantReason: '请先拔下硬盘端的 SATA 线。',
+        invariantReason: part === 'sataDiskData' ? releaseData : releasePower,
         marker: { center: [0, 0, 0], size: [width, 0.006] },
         matingFace: [width, 0.006],
         cableApproach: [0, 0.012, 0],

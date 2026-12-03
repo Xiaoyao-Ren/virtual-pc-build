@@ -1,4 +1,4 @@
-import type { Action, ActionDef, Cond, Content, Demo, GestureStage, PivotPoses, PostRuleDef, SlotDef, SourceDef, StepDef, Transform } from '../../engine/types'
+import type { ActionDef, Cond, Content, Demo, GestureStage, PivotPoses, PostRuleDef, SlotDef, SourceDef, StepDef, Transform } from '../../engine/types'
 import { psuInserted } from '../am5/cables'
 import { openCaseForRepair } from '../am5/case-access'
 import { all, any, doAction, not, put } from '../am5/cooler'
@@ -7,7 +7,7 @@ import { cardSeated, gpuFanPaths } from '../am5/gpu'
 import { inCaseAzimuth, inCasePolar } from '../am5/shots'
 
 type FoundersEdition = '5070' | '5090'
-function specSources(model: FoundersEdition): SourceDef[] {
+function specSources(model: FoundersEdition, psuName: string): SourceDef[] {
   const page = model === '5070' ? 'rtx-5070-family' : 'rtx-5090'
   const nvidia = 'https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/' + page + '/'
   const manual = 'https://www.nvidia.com/content/geforce-gtx/geforce-rtx-' + model + '-user-guide-r2.pdf'
@@ -15,12 +15,18 @@ function specSources(model: FoundersEdition): SourceDef[] {
     { id: 'gpu.spec', title: 'NVIDIA RTX ' + model + ' FE 尺寸、整机电源与安装净空', url: nvidia, accessed: '2026-12-02' },
     { id: 'gpu.powerPhoto', title: 'NVIDIA RTX ' + model + ' R2 安装指南 · 接头键位与插到底的图示', url: manual, accessed: '2026-12-02' },
     { id: 'gpu.ioPhoto', title: 'NVIDIA RTX ' + model + ' R2 安装指南 · 双槽挡板及显示输出', url: manual, accessed: '2026-12-02' },
+    { id: 'native.rating', title: psuName === 'RM1000x' ? 'CORSAIR RM1000x 随箱 600 W 原生线 FAQ' : 'Cybenetics CP-9020270 原配线材表 · 第 3 页，600 W、12+2',
+      url: psuName === 'RM1000x' ? 'https://www.corsair.com/us/en/p/psu/cp-9020271-na/rmx-series-rm1000x-fully-modular-power-supply-cp-9020271-na' : 'https://www.cybenetics.com/evaluations/psus/2399/en/pdf/#page=3', accessed: '2026-12-03' },
+    { id: 'native.bend', title: 'CORSAIR · 插壳出口后约 30 mm 再弯线',
+      url: 'https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/is-bending-a-12v-2x6-cable-bad/', accessed: '2026-12-03' },
+    { id: 'native.sense', title: 'Intel ATX12VO · 表 3-6、图 5-7、表 5-10',
+      url: 'https://cdrdv2-public.intel.com/613768/613768_2.11.pdf#page=27', accessed: '2026-12-03' },
     { id: 'corsair.native600', title: 'CORSAIR RMx (2024) 随附的 650 mm 原生 PCIe 12V-2x6 线',
       url: 'https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/rmx-atx-31-psus-cable-compatibility/', accessed: '2026-12-02' },
   ]
 }
 const refs = [{ id: 'gpu.powerPhoto', note: 'R2，Connectors 与 Hardware Installation，插头完全贴合' },
-  { id: 'corsair.native600' }, { id: 'gpu.spec', note: '安装空间和供电线净空' }]
+  { id: 'corsair.native600' }, { id: 'native.rating' }, { id: 'native.bend' }, { id: 'native.sense' }, { id: 'gpu.spec', note: '安装空间和供电线净空' }]
 const psu = { part: 'pciePsu', slot: 'psu.12v2x6', kind: 'nativePsu', flag: 'native.psuSeated', press: 'native.seatPsu' }
 const gpu = { part: 'pcieGpu', slot: 'gpu.12v2x6', kind: 'nativeGpu', flag: 'native.gpuSeated', press: 'native.seatGpu' }
 type End = typeof gpu
@@ -47,9 +53,9 @@ function nativeGuide(row: NonNullable<StepDef['guidedSolution']>[number]) {
 }
 
 function withFoundersEdition(content: Content, model: FoundersEdition): Content {
-  const sources = specSources(model)
   const modelName = 'GeForce RTX ' + model + ' Founders Edition'
   const psuName = content.parts.find(part => part.id === 'psu')!.model === 'psu_rm1000x' ? 'RM1000x' : 'RM850x'
+  const sources = specSources(model, psuName)
   const originalGpu = content.slots.find(slot => slot.id === 'gpu.pcie8')!
   const modular = content.slots.find(slot => slot.id === 'psu.cpuPcie1')!
   const pocket = (end: End): SlotDef => {
@@ -84,19 +90,19 @@ function withFoundersEdition(content: Content, model: FoundersEdition): Content 
       const withdraw = step.guidedSolution?.filter(row => row.action.type !== 'place') ?? []
       return { ...step, title: '在电源端接好原配 600 W 16 针线',
         body: '在桌面上找到 ' + psuName + ' 的 12V-2x6 专用座。握住电源随附的 600 W 插头，对准十二个供电孔、四个小信号孔和卡扣。放入座口，沿轴线压到底，确认外壳贴合并扣紧。',
-        variantNote: '电源入仓前预接这根 650 mm 线，把另一端留给显卡。', done: seated(psu), solution: prepared(psu), sources: refs,
+        variantNote: '电源入仓前预接这根 650 mm 线，电源端和显卡端均从插壳出线处留约 30 mm，再平缓弯线。', done: seated(psu), solution: prepared(psu), sources: refs,
         guidedSolution: [...withdraw,
           { when: partial(psu), action: doAction(psu.press) },
           { when: not(placed(psu)), action: put(psu.part, psu.slot) }] }
     }
     if (step.id === 's.pcieGpu') return { ...step, title: '把 16 针插头沿显卡顶边的斜口压到底', done: seated(gpu),
-      body: '托住卡身，握住 600 W 线的整只插头。将弹扣及四个小信号孔对准顶边的斜口，顺着插座方向压到底。检查插头两侧齐平、没有缝隙，卡扣已挂住凸缘。',
-      variantNote: model === '5070' ? 'R2 指南要求使用 360 W 或更高额定值的原生线。本机使用 RMx 随附的 600 W 线。沿插座出线方向留足空间，再平缓弯线。' : 'NVIDIA 要求在显卡外侧多留 36 mm 走线空间。让接头附近自然伸直，再向电源罩方向弯线，合上侧板前检查玻璃没有挤压线束。',
+      body: '托住卡身，握住 600 W 线的整只插头。将弹扣及四个小信号孔对准顶边的斜口，顺着插座方向压到底。座内较短的小针随后接触。SENSE0/SENSE1 告知显卡可用功率。即使能点亮，也要在断电后检查两端插壳齐平、扣牢，线束没有侧拉。',
+      variantNote: model === '5070' ? 'R2 指南要求使用 360 W 或更高额定值的原生线。本机使用 RMx 随附的 600 W 线。两端从插壳出口留约 30 mm 再弯。试合玻璃，确认侧板不挤线。' : 'NVIDIA 要求在显卡外侧多留 36 mm 走线空间。两端从插壳出口留约 30 mm 再缓弯，合上侧板前检查玻璃没有挤压线束。',
       solution: prepared(gpu), guidedSolution: [{ when: partial(gpu), action: doAction(gpu.press),
         shot: { kind: 'board', anchor: gpu.slot, offset: [0, .010, 0],
           lens: { span: .118, polar: inCasePolar, azimuth: inCaseAzimuth } } }], sources: refs }
     if (step.id === 's.pciScrews') return { ...step,
-      body: '对照主板第一条全长 PCIe 插槽，用 PH2 卸下机尾相邻两片挡片的螺丝并收好。' +
+      body: '对照顶部加固长槽 ' + (content.sources.some(s => s.id === 'z790.board') ? 'PCIEX16(G5)' : 'PCIEX16_1') + '，用 PH2 卸下机尾相邻两片挡片的螺丝并收好。' +
         (model === '5070' ? 'RTX 5070 FE 安装净空为 244 × 112 × 41 mm。' : 'RTX 5090 FE 安装净空为 304 × 137 × 61 mm。'),
       variantNote: 'NVIDIA 建议在风扇进风面前方额外留出一个槽位，以改善通风。',
       sources: [...step.sources, { id: 'gpu.powerPhoto', note: 'R2 第 2 页安装净空、第 7 页拆除两片挡片' }] }
@@ -120,16 +126,13 @@ function withFoundersEdition(content: Content, model: FoundersEdition): Content 
   for (const end of ends) {
     const name = end === psu ? '电源' : '显卡'
     const step = 's.' + end.part
-    const firstBoot = steps.findIndex(s => s.id === 's.acIn')
-    // Reproduce a real part pushed only to the mouth, then finish the other assembly work.
-    const afterAlignment = steps.slice(steps.findIndex(s => s.id === step)+1, firstBoot).flatMap(s => s.solution)
-    const boot: Action[] = ['display.toGpu','power.acIn','power.switchOn','power.button'].map(doAction)
+    const boot = ['power.acIn','power.switchOn','power.button'].map(doAction)
     rules.unshift({ id: end === psu ? 'post.nativePsuPartial' : 'post.nativeGpuPartial', when: partial(end),
       severity: 'fatal', outcome: 'paused', inspectBeforeBoot: true, certainty: 'confirmed',
       message: name + '端 16 针插头与插座之间仍有缝隙。演练暂停上电。',
       explanation: '使电源处于 O 位并拔掉市电。检查卡扣和键位，握住插头沿轴线按实，确认两侧完全贴合。',
       repairStep: [...openCaseForRepair, { when: all(), step }], sources: refs,
-      demo: { base: step, actions: [put(end.part, end.slot), ...afterAlignment, ...boot] } })
+      demo: { base: 'complete', legacyFlags: { [end.flag]: false }, actions: boot } })
   }
   const display = content.postDisplay!
   return { ...content, steps, initialFlags, postRules: rules,
@@ -137,7 +140,10 @@ function withFoundersEdition(content: Content, model: FoundersEdition): Content 
     sources: [...content.sources.filter(s => !sources.some(other => s.id === other.id)), ...sources],
     parts: content.parts.map(part => {
       if (part.id === 'gpu') return { ...part, name: modelName, model: 'gpu_rtx' + model + '_fe' }
-      if (part.id === 'epsCpu') return { ...part, slotKinds: part.slotKinds.filter(kind => kind !== 'pcie8') }
+      if (part.id === 'epsCpu') return { ...part, slotKinds: part.slotKinds.filter(kind => kind !== 'pcie8'),
+        // With the PSU flipped, take the EPS lead past the glass side of the native plug's longer boot.
+        tether: { ...part.tether!, departureOverride: { when: { placed: 'psu', rotation: 180 }, mm: 5 }, route: part.tether!.route!.map(point =>
+          point.node === 'ROUTE_case.psu.eps.flipped1' ? { ...point, node: 'ROUTE_case.psu.pcie2.flipped1' } : point) } }
       if (part.id === psu.part) return { ...part, name: '600 W 16 针线（电源端）', model: 'pcie5_native_psu', slotKinds: [psu.kind] }
       if (part.id === gpu.part) return { ...part, name: '600 W 16 针显卡头', model: 'pcie5_native_gpu', slotKinds: [gpu.kind],
         grips: ['HANDLE_pcieGpu.body'], tether: { ...part.tether!, diameterMm: 8, tipBelowOriginMm: 6.7, routeRest: [0, .010, .037] } }

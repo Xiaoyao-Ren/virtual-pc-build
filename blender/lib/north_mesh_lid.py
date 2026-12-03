@@ -13,7 +13,7 @@ def mesh_lid(root):
     holes.append(rounded(rect(-165,0,19,19),2))
     slab('HANDLE_top.mesh',outline,-4.5,1,black,root,holes=holes)
     slab('Folded perimeter',outline,-3.5,3.5,black,root,holes=[rounded(rect(0,0,355,196),2)])
-    box('HANDLE_top.tab',(18,16,2),(-165,0,-3.45),.9,leather,root)
+    box('HANDLE_top.tab',(18,16,2),(-178,0,-3.5),.9,leather,root)
 
 def standard_roof(top,root,chassis,d,steel):
     # Centres at 165 and 285 mm depth. Offset from the board side allows DIMMs up to 35 mm.

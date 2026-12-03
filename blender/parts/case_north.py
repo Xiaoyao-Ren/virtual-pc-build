@@ -17,7 +17,7 @@ from pci_cover import cover
 from front_harness import front_harness
 from psu_harness import psu_harness
 from common import box, cylinder, empty, export_glb, material, mm, parse_args, render_preview, reset_scene
-from profiles import circle, rect, rounded, slab
+from profiles import label as silk_label, circle, rect, rounded, slab
 
 out, preview = parse_args()
 reset_scene()
@@ -76,11 +76,13 @@ def frames():
 def tray():
     stock = empty('PIVOT_case.stockSteel', parent=chassis)
     block('Right steel side', (d.BODY_DEPTH, d.BODY_HEIGHT, d.SKIN), d.BODY_DEPTH/2, d.BODY_HEIGHT/2, d.SKIN/2, outer, stock)
+    if xl:
+        block('HANDLE_hub.panel',(10,34,2),9,100,0,edge,stock)
     empty('SLOT_case.steel', d.case_point(d.BODY_DEPTH/2, d.BODY_HEIGHT/2, 0), parent=root)
     # Dedicated plate is on the cable side. Its disk points down toward the shroud.
     empty('SLOT_case.sataCarrier25', d.case_point(140,d.SHROUD_ROW-83,8.6), (0,0,180), root)
     # A is the forward location: rear clearance 281 mm in North, 315 mm in XL.
-    rear_a = 315 if xl else 281
+    rear_a = d.BAY_A
     empty('SLOT_case.sataCarrier35', d.case_point(rear_a+53,d.BODY_HEIGHT-6,105),(-90,0,0),root)
     # Each two-ended lead meets at a hidden tie point. Opposite outlet axes
     # give its two rendered halves a continuous tangent through that point.
@@ -102,6 +104,8 @@ def tray():
     x, row, w, h = d.CPU_WINDOW
     holes = [rounded(horiz_rect(d.BOARD_REAR+x, d.BOARD_TOP+row, w, h), d.GROMMET_RIM),
              rounded(horiz_rect(*d.EPS_WINDOW), d.GROMMET_RIM)]
+    if xl:
+        holes.append(rounded(horiz_rect(187,55,94,18),d.GROMMET_RIM))
     for x, row in d.GROMMETS:
         center = (d.BOARD_REAR+x, d.BOARD_TOP+row)
         w, h = d.GROMMET_SIZE
@@ -115,6 +119,8 @@ def tray():
     for letter, (x, row) in d.EXTRA_HOLES.items():
         center = d.case_point(d.BOARD_REAR+x, d.BOARD_TOP+row, 0)[:2]
         rim = circle(*center, d.TRAY_BOSS_DIAMETER/2)
+        if letter.startswith('E'):
+            silk_label('XL hole marking '+letter, 'E', 4, (center[0]+4,center[1],d.TRAY_TOP+.05), edge, chassis)
         holes.append(rim)
         slab('Threaded boss '+letter, rim, d.TRAY_TOP-d.TRAY_BOSS_DEPTH, d.TRAY_BOSS_DEPTH,
              edge, chassis, holes=[circle(*center, d.POST_BORE/2)])
@@ -273,7 +279,7 @@ def psu_bay():
     slab('PSU bay side', wall, outer_y-d.SKIN, d.SKIN, outer, shroud, holes=[cut])
     stock_drive = empty('PIVOT_case.stockDriveTray', parent=chassis)
     drive = empty('Drive tray A',d.case_point(d.BAY_A,d.BODY_HEIGHT-d.SKIN-d.BAY_HEIGHT/2,d.PSU_Y),(90,0,-90),stock_drive)
-    # One folded tray sits on the case floor. Its rear edge is 281 mm from the rear sheet.
+    # One folded tray sits on the case floor. The fixed and removable trays share the rear-edge datum BAY_A.
     box('Drive carrier bed', (d.DRIVE_TRAY_SKIN, d.BAY_WIDTH, d.BAY_DEPTH),
         ((d.BAY_HEIGHT-d.DRIVE_TRAY_SKIN)/2, 0, -d.BAY_DEPTH/2), mat=edge, parent=drive)
     for sign in (-1, 1):
@@ -322,12 +328,18 @@ def fan_chain(fork):
 def front_fan(suffix, row):
     fan = cross_plane('Front fan ' + suffix.lower(), (d.PCI_FACE_DEPTH + 413 if xl else d.BODY_DEPTH-d.FAN_THICK), row, d.FAN_Y)
     radius = d.FRONT_FAN/2-d.FAN_RIM
+    half_pitch = 62.5 if xl else radius-d.FAN_RIM
     holes = [circle(0, 0, radius, 56)]
     for x in (-1, 1):
         for y in (-1, 1):
-            holes.append(circle(x*(radius-d.FAN_RIM), y*(radius-d.FAN_RIM), d.FAN_BORE))
+            holes.append(circle(x*half_pitch, y*half_pitch, d.FAN_BORE))
     slab('Fan housing', rounded(rect(0, 0, d.FRONT_FAN, d.FRONT_FAN), d.FAN_RIM),
          -d.FAN_THICK, d.FAN_THICK, outer, fan, holes=holes)
+    if xl:
+        # Perimeter mounting strips on the front sheet share the fan hole axes.
+        for sign in (-1,1):
+            slab('Front mount strip',rect(0,sign*half_pitch,140,9),-d.FAN_THICK-d.SKIN,d.SKIN,coat,fan,
+                 holes=[circle(u*half_pitch,sign*half_pitch,d.FAN_BORE) for u in (-1,1)])
     pivot = empty('PIVOT_case.frontFan' + suffix + '.rotor', parent=fan)
     pivot['axis'] = [0, 1, 0]
     slab('Axle hub', circle(0, 0, d.FAN_HUB, 32), -d.FAN_THICK+.4, d.FAN_THICK-d.SKIN-.6, rotor, pivot)

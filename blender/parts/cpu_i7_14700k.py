@@ -42,9 +42,10 @@ sku = globals().get('processor_sku', 'i7-14700K')
 for word, x, y, height in [
     ('INTEL® CORE™ ' + sku[:2], -12, 7, 2.6),
     (sku, -11, 2, 3.1),
-    ('LGA1700', -11, -2.4, 1.55),
 ]:
     label('Laser marking', word, height, (x, y, IHS_TOP + 0.008), dark, root)
+patches('Lid pin one', [[(-11, -15, IHS_TOP + .008), (-8, -15, IHS_TOP + .008),
+                         (-11, -12, IHS_TOP + .008)]], dark, root)
 # Four contact fields on the underside surround the central decoupling array.
 lands = []
 for row in range(49):

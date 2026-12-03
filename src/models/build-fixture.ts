@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { am5Content } from '../content/am5'
 import { modelPlacement, targetPoses } from '../engine/poses'
 import type { BuildState, Content } from '../engine/types'
-import { activeRoute, cableSurface, plugCableSpec, registerCableSurface, outletReach, restOffset, setHangingPose } from '../scene/cable'
+import { activeDepartureMm, activeRoute, cableSurface, plugCableSpec, registerCableSurface, outletReach, restOffset, setHangingPose } from '../scene/cable'
 import { CableShape } from '../scene/cable-shape'
 import { hoseCurve, hoseLength, hoseRadius, mountedHoseFrame } from '../scene/liquid-hose'
 import { instantiate } from '../scene/part-instance'
@@ -78,7 +78,7 @@ export async function hangCableEnd(id: string, state: BuildState, node: Awaited<
   mount.add(plug.root)
   const { frame, floorY } = cableSurface(outlet)
   const floor = floorY + (tether.tipBelowOriginMm ?? 0) / 1000
-  setHangingPose(mount, outlet, outletReach(outlet, via, tether.lengthMm / 1000, (tether.departureMm ?? 0) / 1000),
+  setHangingPose(mount, outlet, outletReach(outlet, via, tether.lengthMm / 1000, activeDepartureMm(tether, state) / 1000),
     restOffset(tether, anchor?.userData.name ?? 'outlet', state.placements[tether.host]?.rotation ?? 0), frame, floor, anchor)
   mount.updateWorldMatrix(true, true)
   return { node: plugNode }
@@ -128,7 +128,7 @@ export async function initialDeskLeads(content: Content, state: BuildState, node
     const socket = slot ? node(slot.host, 'SLOT_' + slot.id) : tail
     const spec = plugCableSpec(tether.lengthMm, tether.diameterMm)
     const { path, support } = new CableShape().read([outlet, ...via, tail], spec, approach ? { socket, offset: approach } : undefined,
-      tether.departureMm, tether.terminalMm)
+      activeDepartureMm(tether, state), tether.terminalMm)
     const tube = new Mesh(new TubeGeometry(path!, 32 * path!.curves.length, spec.radiusM, 6))
     tube.name = part.id + ' lead'
     if (support) tube.matrixWorld.copy(support.matrixWorld)

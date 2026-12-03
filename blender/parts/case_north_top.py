@@ -7,6 +7,6 @@ from north_mesh_lid import mesh_lid
 
 out,preview=parse_args()
 reset_scene()
-mesh_lid(empty('PART_ROOT'))
+mesh_lid(empty('PIVOT_top.slide',parent=empty('PART_ROOT')))
 export_glb(out)
 render_preview(preview)

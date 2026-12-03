@@ -74,7 +74,7 @@ export function drawMonitorScreen(ctx: CanvasRenderingContext2D, image: ReturnTy
   section('CPU Temperature', 864, 90, 392, 160)
   text('—', 884, 195, 44)
   section('DRAM Status', 24, 266, 432, 220)
-  if (image.speed) text('标称 ' + image.speed + ' MT/s', 250, 305, 23, '#c3cdd2')
+  if (image.speed) text('本次速率 ' + image.speed + ' MT/s', 250, 305, 23, '#c3cdd2', false, 196)
   image.dimms.forEach(({ label, gb }, i) => text(label + '   ' + (gb ? gb + ' GB' : 'N/A'), 44, 353 + 38 * i, 27))
   section('Storage Information', 472, 266, 376, 220)
   image.storage.forEach(({ label, model }, i) => {

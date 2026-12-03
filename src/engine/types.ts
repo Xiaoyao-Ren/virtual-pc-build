@@ -56,6 +56,7 @@ export interface PartDef {
     diameterMm?: number
     terminalMm?: number // Straight flexible section leaving the free plug’s wire entry along its local +Y.
     departureMm?: number // Straight approach out of the fixed boot along its local +Y.
+    departureOverride?: { when: Cond; mm: number }
     route?: { part: PartId; node: string; when: Cond }[]
     routeRest?: Vec3 // Default offset in the final route node's axes.
     tipBelowOriginMm?: number // Projecting nose below a loose plug's seating datum.

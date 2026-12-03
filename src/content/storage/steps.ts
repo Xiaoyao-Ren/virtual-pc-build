@@ -2,7 +2,7 @@ import type { Action, Cond, StepDef, StepShot } from '../../engine/types'
 import { all, any, doAction, isTurn, not, put } from '../am5/cooler'
 import { isSet } from '../am5/flags'
 import {
-  at,
+  at, releaseData, releasePower, modularOrder,
   flat,
   steelOn,
   disk,
@@ -30,18 +30,27 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
   const standShot = shot('case:HANDLE_case.stand', 0.39, 0.74, 1.15)
   const lowerShot = shot('case:HANDLE_case.stand', 0.4, 1.17, 0.48)
   const thumbShot = shot('sataSteel:HANDLE_steel.thumb1', 0.64, 1.42, -1.92, 'sataSteel:HANDLE_steel.thumb2')
+  const lowerEdge = (level: 0 | 1) => [{
+    when: all(isTurn('steel.thumb1', level), isTurn('steel.thumb2', 1-level)),
+    action: turn('steel.thumb2', level),
+    shot: shot('sataSteel:HANDLE_steel.thumb2', .18, 1.42, -1.92),
+    body: level ? '检查下沿已挂入、整片钢板已前推贴平，再手拧机尾下方的螺丝。' :
+      '双手扶板，松开机尾下方螺丝。接下来先后移，外倾上沿，再提离下沿。',
+  }]
   const panelShot = shot('case.steel', 0.96, 0.86, Math.PI, 'bench.sataSteel')
   const trayShot = shot(bay, 1.04, 0.85, Math.PI, 'bench.sataTray')
-  const lockShot = shot('sataCarrier:HANDLE_carrier.lock', 0.12, 1.13, Math.PI)
+  const lockShot = shot('sataCarrier:HANDLE_carrier.lock', 0.12, large ? 0.95 : 1.18, large ? 3.45 : 3.75)
   const deskShot = shot('bench.sataTray', 0.24, 0.44, 0.45)
   const diskShot = (part: string, slot: string): StepShot => {
     const anchor = part + ':HANDLE_sataPlug.body'
     if (part === 'sataModular') return shot(anchor, .16, 1.46, large ? 3.36 : 3.02, slot)
     // The SSD plate points both sockets toward the bottom of the upright case.
     // Keep the eye above the desk and below the connector. The 3.5-inch bay faces the open side.
+    const powerHead = part === 'sataDiskPower'
+    const polar = large ? (powerHead ? 1.3 : 1.4) : 2.52
+    const azimuth = large ? (powerHead ? 4.77 : Math.PI) : (powerHead ? -2.36 : 2.75)
     return { kind: 'detail', anchor, secondAnchor: slot, offset: [0, 0, 0],
-      lens: { span: large ? .14 : .105, distance: large ? .145 : .095,
-        polar: large ? 1.40 : 2.52, azimuth: large ? Math.PI : part === 'sataDiskPower' ? -2.36 : 2.75 } }
+      lens: { span: large ? .14 : .105, distance: large ? .145 : .095, polar, azimuth } }
   }
   function next(
     id: string,
@@ -72,7 +81,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
     dataBoard,
     [put('sataBoard', boardPorts[0])],
     frontShot,
-    { sources: electrical },
+    { sources: electrical, variantNote: releaseData },
   )
   next(
     'sataStand',
@@ -100,12 +109,12 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
     any(seen('opened'), thumbsAt(0)),
     thumbs.map((i) => turn('steel.thumb' + i, 0)),
     thumbShot,
-    { turn: -1 },
+    { turn: -1, guidedSolution: lowerEdge(0) },
   )
   next(
     'sataSteelOff',
     '取下背线侧钢板',
-    '托住钢板，先向机尾退出卡舌，再将整片平放到工作台。',
+    '双手扶稳钢板，向机尾滑动解锁。将上沿向外倾，再提离下沿，平放到工作台。',
     seen('opened'),
     [put('sataSteel', 'bench.sataSteel')],
     panelShot,
@@ -113,7 +122,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
   next(
     'sataLockOff',
     '松开硬盘托架锁紧螺丝',
-    large ? '从钢侧找到前端底仓 A 位，松开近侧的锁紧螺丝。' : '找到主板托盘背面的双 2.5 英寸钢架，松开锁紧螺丝。',
+    large ? '从背线侧看底仓 A 位。扶稳盘架，从上方向下对准近侧水平底脚的手拧头，逆时针松开。' : '托住背板双盘架，松开靠机尾一侧的手拧头。',
     any(seen('extracted'), isTurn('carrier.lock', 0)),
     [turn('carrier.lock', 0)],
     lockShot,
@@ -122,7 +131,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
   next(
     'sataTrayOff',
     '把硬盘托架移到工作台',
-    '托住支架，退出定位钩，将它放到工作面。',
+    large ? '抬起松开的近侧底脚，退出箱底定位钩，托住盘架放到工作台。' : '托住盘架，先将机尾侧向外打开，再退出另一侧定位耳，放到工作台。',
     seen('extracted'),
     [put('sataCarrier', 'bench.sataTray')],
     trayShot,
@@ -135,7 +144,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
       next(
         'sataPads' + index,
         '装入' + (index ? '右' : '左') + '侧的两颗减震胶垫',
-        '让钢板边缘嵌入每个胶垫的中槽，中央留出螺钉孔。',
+        '从宽口装入胶垫，顺着环槽推入窄口。两唇分居钢板两面，四只坐稳后再放盘。',
         all(...pair.map((i) => ({ occupied: 'carrier.pad' + i }))),
         pair.map((i) => put('sataPad' + i, 'carrier.pad' + i)),
         shot('bench.sataTray', 0.2, 1.15, index ? 1.55 : -1.55),
@@ -153,7 +162,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
     'sataDisk',
     '把' + drive.label + '放入托架',
     large
-      ? '标签朝上，将盘放在托架中间，使四个侧螺纹孔对齐胶垫。'
+      ? '标签朝上，将盘放在托架中间，使每侧最外两个螺纹孔对齐胶垫。'
       : '对齐托架第一组 2.5 英寸底孔和硬盘四个 M3 孔。将接口端朝向线束出口。',
     disk,
     [put('sataDisk', 'carrier.drive')],
@@ -198,7 +207,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
   next(
     'sataTrayIn',
     '把装好硬盘的托架放回原位',
-    '让定位舌对准机箱槽口，将组件推回。',
+    large ? '先挂入箱底定位钩，再放平近侧底脚，使锁耳对准箱底螺孔。' : '先挂入远离机尾的两只定位耳，再贴平靠机尾的螺钉侧。',
     seen('returned'),
     [put('sataCarrier', bay)],
     trayShot,
@@ -206,7 +215,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
   next(
     'sataLockOn',
     '锁紧托架',
-    '扶稳托架，顺时针拧紧锁紧螺丝。',
+    large ? '扶稳盘架，从上方顺时针锁紧水平底脚的手拧头。' : '扶稳盘架，顺时针锁紧机尾侧的手拧头。',
     all(inBay, isTurn('carrier.lock', 1)),
     [turn('carrier.lock', 1)],
     lockShot,
@@ -219,7 +228,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
     psuPower,
     [put('sataModular', psuPorts[0])],
     diskShot('sataModular', psuPorts[0]),
-    { sources: electrical },
+    { sources: electrical, variantNote: modularOrder },
   )
   next(
     'sataData',
@@ -228,7 +237,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
     dataDrive,
     [put('sataDiskData', 'drive.data7')],
     diskShot('sataDiskData', 'drive.data7'),
-    { sources: electrical },
+    { sources: electrical, variantNote: releaseData },
   )
   next(
     'sataPower',
@@ -237,12 +246,12 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
     drivePower,
     [put('sataDiskPower', 'drive.power15')],
     diskShot('sataDiskPower', 'drive.power15'),
-    { sources: electrical },
+    { sources: electrical, variantNote: releasePower },
   )
   next(
     'sataSteelOn',
     '装回背线侧钢板',
-    '将钢板边缘挂回导轨，沿导轨推向机头。',
+    '先把下沿挂入定位槽。合拢上沿，向机头推到底，再手拧机尾两颗螺丝。',
     all(seen('reclosed'), steelOn),
     [put('sataSteel', 'case.steel')],
     panelShot,
@@ -254,7 +263,7 @@ export function storageSteps({ drive, large, refs, electrical, bay, inBay, psuPo
     all(seen('reclosed'), thumbsAt(1)),
     thumbs.map((i) => turn('steel.thumb' + i, 1)),
     thumbShot,
-    { turn: 1 },
+    { turn: 1, guidedSolution: lowerEdge(1) },
   )
   next(
     'sataLower',
